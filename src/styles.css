@@ -38,13 +38,14 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Counter stays visible above scroll content on mobile */
+/* Spec counter — normal flow (not sticky), always above content */
 .spec-counter {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background: rgba(6, 18, 31, 0.92);
-  padding: 0.4rem 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-dim);
+  font-family: var(--mono, monospace);
+  margin-bottom: 0.5rem;
+  flex-shrink: 0;
 }
 
 /* Header: brand bar with logo (website design system: gold/orange on deep plum) */
@@ -72,11 +73,11 @@ body {
   flex: 1;
   overflow: auto;
   padding: 1rem;
-  padding-top: calc(1rem + env(safe-area-inset-top, 0px));
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  min-height: 0;
 }
 
 /* Bottom nav space: reserved, empty for now */
@@ -917,22 +918,26 @@ body {
   border-color: var(--squid-accent);
 }
 
-.html-iframe {
-  width: 100%;
-  height: 80vh;
-  border: none;
-  border-radius: 6px;
-  background: #fff;
-  display: block;
-}
-
-/* HTML component: borderless full-width, no card padding — the page
-   renders edge-to-edge like a browser tab. */
+/* HTML component: borderless full-width, fills the zone minus counter */
 .custom:has(.html-iframe) {
   padding: 0;
   border: none;
   background: transparent;
   gap: 0;
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.html-iframe {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: none;
+  border-radius: 6px;
+  background: #fff;
+  display: block;
 }
 
 .custom-invalid {
