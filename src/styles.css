@@ -767,3 +767,80 @@ body {
   font-size: 0.85rem;
   font-style: italic;
 }
+
+/* ── Notification (task 2.9) ─────────────────────────────────────────────
+   Fixed toast overlay, top-right corner. The component renders inside the
+   visual zone in the React tree, but the overlay is taken out of flow so the
+   toast floats above everything without pushing content around. */
+
+.notification-overlay {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1000;
+  pointer-events: none; /* toast is informational only */
+}
+
+.notification {
+  min-width: 180px;
+  max-width: 340px;
+  padding: 0.75rem 1.1rem;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--ink);
+  background: rgba(6, 18, 31, 0.92);
+  border: 1px solid var(--squid-accent-dim);
+  border-left-width: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  animation: notification-fade-in 250ms ease-out both;
+}
+
+/* Type colors: accent stripe + tinted background per data-type. */
+.notification[data-type='info'] {
+  border-left-color: var(--squid-accent);
+  background: linear-gradient(90deg, rgba(41, 211, 194, 0.14), rgba(6, 18, 31, 0.92) 60%);
+}
+
+.notification[data-type='success'] {
+  border-left-color: #3ddc84;
+  background: linear-gradient(90deg, rgba(61, 220, 132, 0.14), rgba(6, 18, 31, 0.92) 60%);
+}
+
+.notification[data-type='error'] {
+  border-left-color: #ff5d5d;
+  background: linear-gradient(90deg, rgba(255, 93, 93, 0.16), rgba(6, 18, 31, 0.92) 60%);
+}
+
+/* Fade out when the ttl expires (data-leaving flips in JS), then unmount. */
+.notification[data-leaving='true'] {
+  animation: notification-fade-out 350ms ease-in both;
+}
+
+@keyframes notification-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes notification-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* Graceful guard note for invalid specs. */
+.notification-invalid {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+}

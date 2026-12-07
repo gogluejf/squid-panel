@@ -8,6 +8,7 @@ import { Code } from './Code';
 import { Custom } from './Custom';
 import { Flow } from './Flow';
 import { Media } from './Media';
+import { Notification } from './Notification';
 import { Progress } from './Progress';
 import { Status } from './Status';
 import { Timer } from './Timer';
@@ -23,6 +24,7 @@ export const registry: Record<string, ComponentType<any>> = {
   custom: Custom,
   flow: Flow,
   media: Media,
+  notification: Notification,
   progress: Progress,
   status: Status,
   timer: Timer,
