@@ -10,7 +10,7 @@ export interface SpecMessage {
  * Connects to the Squid-OS Visual WebSocket server (ws://localhost:9377)
  * and keeps the latest received specs. Reconnects with a short backoff.
  */
-export function useSpecSocket(url = 'ws://localhost:9377'): {
+export function useSpecSocket(url = `ws://${window.location.hostname}:9377`): {
   connected: boolean;
   specs: SpecMessage[];
 } {
