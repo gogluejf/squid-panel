@@ -25,7 +25,7 @@ export function Html({ html }: HtmlProps) {
       <iframe
         className="html-iframe"
         srcDoc={html}
-        sandbox=""
+        sandbox="allow-scripts"
         title="html content"
       />
     </section>
