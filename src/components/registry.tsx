@@ -11,6 +11,7 @@ import { Media } from './Media';
 import { Notification } from './Notification';
 import { Progress } from './Progress';
 import { Status } from './Status';
+import { StatsCards } from './StatsCards';
 import { Timer } from './Timer';
 
 /** Props every renderer may receive (the spec object minus its `type`).
@@ -27,6 +28,7 @@ export const registry: Record<string, ComponentType<any>> = {
   notification: Notification,
   progress: Progress,
   status: Status,
+  stats: StatsCards,
   timer: Timer,
 };
 

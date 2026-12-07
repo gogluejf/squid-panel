@@ -844,3 +844,94 @@ body {
   font-size: 0.85rem;
   font-style: italic;
 }
+
+/* ── StatsCards (task 2.10) ──────────────────────────────────────────────
+   Big number tiles in a responsive grid. Trend indicator sits between the
+   value and the label, colored by direction. */
+
+.stats-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.9rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--squid-accent-dim);
+  background: rgba(11, 32, 54, 0.55);
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Trend indicator: between value and label, colored per data-trend. */
+.stat-trend {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.stat-trend[data-trend='up'] {
+  color: #3ddc84;
+}
+
+.stat-trend[data-trend='down'] {
+  color: #ff5d5d;
+}
+
+.stat-trend[data-trend='flat'] {
+  color: var(--ink-dim);
+}
+
+.stat-trend-text {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+}
+
+.stat-label {
+  font-size: 0.85rem;
+  color: var(--ink-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Graceful guard note for invalid specs. */
+.stats-invalid {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.stats-empty {
+  color: var(--ink-dim);
+  font-style: italic;
+}
