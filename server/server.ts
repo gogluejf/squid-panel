@@ -7,10 +7,78 @@
 
 import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
+import { createReadStream, statSync } from 'node:fs';
+import { extname, normalize, sep } from 'node:path';
+import { homedir } from 'node:os';
 
 const PORT = Number(process.env.PORT ?? 9377);
 
+// Media roots: GET /file may be given an absolute path (served directly, no
+// root restriction) or a bare name (resolved against the default media dir).
+// Configure extra allowed roots with SQUID_VISUAL_MEDIA (comma-separated).
+const MEDIA_ROOTS = [
+  normalize(process.env.SQUID_VISUAL_MEDIA ?? `${homedir()}/src/squid-os-visual/media`),
+];
+
+const MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+};
+
+// Resolve a requested path to a real file. Absolute paths are served as-is;
+// bare names are resolved against the configured media roots.
+function resolveMediaFile(requested: string): string | null {
+  if (requested.startsWith(sep)) {
+    try {
+      const st = statSync(requested);
+      if (st.isFile()) return requested;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  const target = normalize(`${MEDIA_ROOTS[0]}${sep}${requested}`);
+  if (target !== MEDIA_ROOTS[0] && !target.startsWith(MEDIA_ROOTS[0] + sep)) return null;
+  try {
+    const st = statSync(target);
+    if (!st.isFile()) return null;
+    return target;
+  } catch {
+    return null;
+  }
+}
+
 const server = createServer((req, res) => {
+  // GET /file?path=... — serve a file from the media root.
+  if (req.method === 'GET' && req.url?.startsWith('/file')) {
+    const qs = new URL(req.url, 'http://localhost').searchParams;
+    const requested = qs.get('path') ?? '';
+    const file = resolveMediaFile(requested);
+    if (!file) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('file not found in media root');
+      return;
+    }
+    const ext = extname(file).toLowerCase();
+    const mime = MIME[ext] ?? 'application/octet-stream';
+    const st = statSync(file);
+    res.writeHead(200, {
+      'Content-Type': mime,
+      'Content-Length': String(st.size),
+      'Cache-Control': 'no-cache',
+    });
+    createReadStream(file).pipe(res);
+    return;
+  }
+
   if (req.method === 'POST' && req.url === '/spec') {
     let body = '';
     let settled = false;
@@ -84,5 +152,6 @@ wss.on('connection', ws => {
 });
 
 server.listen(PORT, () => {
-  console.log(`[server] listening on http://localhost:${PORT} (ws + POST /spec)`);
+  console.log(`[server] listening on http://localhost:${PORT} (ws + POST /spec + GET /file)`);
+  console.log(`[server] media root: ${MEDIA_ROOTS[0]}`);
 });

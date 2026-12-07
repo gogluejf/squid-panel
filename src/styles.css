@@ -61,6 +61,10 @@ body {
   flex: 1;
   overflow: auto;
   padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Bottom nav space: reserved, empty for now */
@@ -514,8 +518,18 @@ body {
   border-radius: 8px;
   padding: 1rem;
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
+  gap: 0.5rem;
+}
+
+.media-name {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  font-family: var(--mono, monospace);
+  text-align: center;
+  word-break: break-all;
 }
 
 .media-image {

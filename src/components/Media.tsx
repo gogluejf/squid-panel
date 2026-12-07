@@ -18,7 +18,20 @@ const VIDEO_EXTS = ['mp4', 'webm'];
 
 // Extract the extension from a path, ignoring query strings and fragments.
 // Returns the lowercased extension, or null if there is none.
+// Also handles /file?path=NAME.ext URLs: the real extension lives in the
+// `path` query parameter, so extract it from there when present.
 function getExtension(path: string): string | null {
+  // If this is a /file?path=... URL, use the path parameter's extension.
+  const qs = path.split('?')[1];
+  if (qs) {
+    const params = new URLSearchParams(qs);
+    const inner = params.get('path');
+    if (inner) {
+      const base = inner.slice(inner.lastIndexOf('/') + 1);
+      const dot = base.lastIndexOf('.');
+      if (dot > 0 && dot < base.length - 1) return base.slice(dot + 1).toLowerCase();
+    }
+  }
   // Strip fragment first, then query (fragment can only follow query).
   const cleaned = path.split('#')[0].split('?')[0];
   const base = cleaned.slice(cleaned.lastIndexOf('/') + 1);
@@ -40,30 +53,49 @@ export function Media({ path }: MediaProps) {
     return <InvalidNote reason="invalid spec: `path` must be a non-empty string" />;
   }
 
+  // /file?path=... URLs are served by the spec server (port 9377), not the
+  // Vite dev server (port 5173) that hosts this pane. Rewrite to the spec
+  // server's origin so the browser fetches from the right place.
+  let src = path;
+  if (path.startsWith('/file')) {
+    const specOrigin = `${window.location.protocol}//${window.location.hostname}:9377`;
+    src = `${specOrigin}${path}`;
+  }
+
   const ext = getExtension(path);
+  // Display name: full path (strip query for /file?path=... URLs).
+  let name = path;
+  if (path.includes('?')) {
+    const params = new URLSearchParams(path.split('?')[1]);
+    const inner = params.get('path');
+    if (inner) name = inner;
+  }
 
   if (ext !== null && IMAGE_EXTS.includes(ext)) {
     return (
       <section className="media">
-        <img className="media-image" src={path} alt={`media: ${path}`} />
+        <img className="media-image" src={src} alt={`media: ${path}`} />
+        <p className="media-name">{name}</p>
       </section>
     );
   }
   if (ext !== null && AUDIO_EXTS.includes(ext)) {
     return (
       <section className="media">
-        <audio className="media-audio" controls src={path}>
+        <audio className="media-audio" controls src={src}>
           Audio not supported: {path}
         </audio>
+        <p className="media-name">{name}</p>
       </section>
     );
   }
   if (ext !== null && VIDEO_EXTS.includes(ext)) {
     return (
       <section className="media">
-        <video className="media-video" controls src={path}>
+        <video className="media-video" controls src={src}>
           Video not supported: {path}
         </video>
+        <p className="media-name">{name}</p>
       </section>
     );
   }
