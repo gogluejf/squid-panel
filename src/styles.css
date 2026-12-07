@@ -334,3 +334,77 @@ body {
 .status-row[data-state='error'] .status-label {
   color: #ff5252;
 }
+
+/* ---- Chart component ---- */
+.chart {
+  background: rgba(6, 18, 31, 0.55);
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chart-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.chart-svg {
+  width: 100%;
+  height: 140px;
+  display: block;
+  /* Line and bars both use `currentColor` — the accent color. */
+  color: var(--squid-accent);
+}
+
+.chart-line {
+  /* Glow so the trend line reads on the dark background. */
+  filter: drop-shadow(0 0 3px rgba(41, 211, 194, 0.5));
+}
+
+.chart-dot {
+  fill: var(--squid-accent);
+}
+
+.chart-bar {
+  transition: fill 250ms ease;
+}
+
+.chart-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.chart-label {
+  font-size: 0.7rem;
+  color: var(--ink-dim);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  text-align: center;
+}
+
+.chart-labels-bars .chart-label {
+  text-align: center;
+}
+
+.chart-empty {
+  color: var(--ink-dim);
+  font-style: italic;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.25rem;
+}
+
+.chart-invalid {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+  padding: 0.25rem 0;
+}

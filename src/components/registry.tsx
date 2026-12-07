@@ -3,6 +3,7 @@
 // touching the rendering engine or App.
 
 import type { ComponentType } from 'react';
+import { Chart } from './Chart';
 import { Progress } from './Progress';
 import { Status } from './Status';
 
@@ -12,6 +13,7 @@ import { Status } from './Status';
 export type SpecProps = Record<string, unknown>;
 
 export const registry: Record<string, ComponentType<any>> = {
+  chart: Chart,
   progress: Progress,
   status: Status,
 };
