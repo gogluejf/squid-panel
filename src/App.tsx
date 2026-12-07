@@ -14,8 +14,6 @@ function App() {
         </span>
       </header>
       <main className="visual-zone">
-        {/* Companion avatar with orange ring (presentation-site .avatar pattern) */}
-        <img src="/assets/avatar.png" alt="Squid-OS companion" className="companion-avatar" />
         {/* Render the latest spec through the component registry; unknown
             types get a fallback card from SpecRenderer. No key here on
             purpose: reusing the DOM lets CSS transitions animate state
