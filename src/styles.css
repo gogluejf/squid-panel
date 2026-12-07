@@ -44,13 +44,8 @@ body {
   border-bottom: 1px solid rgba(240, 192, 64, 0.14);
 }
 
-.brand-mark {
-  height: 34px;
-  width: auto;
-}
-
 .brand-logo {
-  height: 30px;
+  height: 34px;
   width: auto;
 }
 
