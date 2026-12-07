@@ -879,6 +879,7 @@ body {
 .custom-svg {
   width: 100%;
   height: auto;
+  min-height: 80px;
   display: block;
 }
 

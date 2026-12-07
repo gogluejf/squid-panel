@@ -37,15 +37,29 @@ export function Custom({ svg, html }: CustomProps) {
     );
   }
 
-  // For SVG: render inline via data-URI <img> styled like other components.
-  // (Inline <svg> via dangerouslySetInnerHTML hits namespace issues; the
-  // data-URI img renders identically and is inherently safe.)
+  // For SVG: render via data-URI <img>. Firefox cannot derive an intrinsic
+  // aspect ratio from a viewBox-only SVG, so height:auto collapses to 0 —
+  // parse the viewBox and set an explicit aspect-ratio to fix rendering.
   if (kind === 'svg') {
     const cleanSvg = source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
     const dataUri = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(cleanSvg)))}`;
+    const vb = cleanSvg.match(/viewBox\s*=\s*"([^"]+)"/i)?.[1]
+      ?? cleanSvg.match(/viewBox\s*=\s*'([^']+)'/i)?.[1];
+    let aspectRatio: string | undefined;
+    if (vb) {
+      const parts = vb.trim().split(/\s+/).map(Number);
+      if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+        aspectRatio = `${parts[2]} / ${parts[3]}`;
+      }
+    }
     return (
       <section className="custom">
-        <img className="custom-svg" src={dataUri} alt="custom svg" />
+        <img
+          className="custom-svg"
+          src={dataUri}
+          alt="custom svg"
+          style={aspectRatio ? { aspectRatio } : undefined}
+        />
       </section>
     );
   }
