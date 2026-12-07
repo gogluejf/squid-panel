@@ -860,8 +860,9 @@ body {
 /* Escape-hatch container: dark theme, max-width constrained, injected
    SVG/HTML content sizes naturally inside it. */
 .custom {
-  max-width: 720px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -870,6 +871,7 @@ body {
   background: rgba(6, 18, 31, 0.55);
   border: 1px solid var(--squid-accent-dim);
   border-radius: 8px;
+  box-sizing: border-box;
 }
 
 .custom > :first-child {
