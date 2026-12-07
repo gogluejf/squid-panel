@@ -31,7 +31,7 @@ MEDIA_EXTS = {
     '.webp': 'image', '.mp3': 'audio', '.wav': 'audio', '.ogg': 'audio',
     '.mp4': 'video', '.webm': 'video',
 }
-TEXT_EXTS = {'.md', '.markdown', '.txt', '.json', '.py', '.ts', '.js', '.sh', '.yaml', '.yml'}
+TEXT_EXTS = {'.md', '.markdown', '.txt', '.json', '.py', '.ts', '.js', '.sh', '.yaml', '.yml', '.html', '.htm'}
 SVG_EXTS = {'.svg'}
 
 
@@ -41,6 +41,7 @@ def parse_args(argv):
     spec_arg = None
     file_arg = None
     fmt = None
+    label = None
     i = 0
     while i < len(args):
         if args[i] == "--port":
@@ -58,46 +59,56 @@ def parse_args(argv):
                 raise SystemExit("error: --format requires a value")
             fmt = args[i + 1]
             i += 2
+        elif args[i] == "--label":
+            if i + 1 >= len(args):
+                raise SystemExit("error: --label requires a value")
+            label = args[i + 1]
+            i += 2
         else:
             spec_arg = args[i]
             i += 1
-    return port, spec_arg, file_arg, fmt
+    return port, spec_arg, file_arg, fmt, label
 
 
-def build_file_spec(path: str, fmt):
+def build_file_spec(path: str, fmt, label=None):
     """Build a spec from a local file path. The server serves absolute paths
-    directly from disk — no media root, no copying."""
+    directly from disk — no media root, no copying. Label defaults to the
+    filename if not provided."""
     ext = os.path.splitext(path)[1].lower()
     abs_path = os.path.abspath(path)
+    if label is None:
+        label = os.path.basename(path)
     if ext in MEDIA_EXTS:
-        return {"type": "media", "path": f"/file?path={urllib.parse.quote(abs_path)}"}
+        return {"type": "media", "label": label, "path": f"/file?path={urllib.parse.quote(abs_path)}"}
     if ext in SVG_EXTS:
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as f:
                 content = f.read()
         except OSError as e:
             raise SystemExit(f"error: cannot read {path}: {e}")
-        return {"type": "svg", "svg": content}
+        return {"type": "svg", "label": label, "svg": content}
     if ext in TEXT_EXTS or fmt == "markdown":
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as f:
                 content = f.read()
         except OSError as e:
             raise SystemExit(f"error: cannot read {path}: {e}")
-        return {"type": "code", "content": content, "format": fmt or "code"}
+        if ext in {'.html', '.htm'} or fmt == "html":
+            return {"type": "html", "label": label, "html": content}
+        return {"type": "code", "label": label, "content": content, "format": fmt or "code"}
     raise SystemExit(f"error: unsupported file type: {ext}")
 
 
 def main():
     try:
-        port, spec_arg, file_arg, fmt = parse_args(sys.argv)
+        port, spec_arg, file_arg, fmt, label = parse_args(sys.argv)
     except ValueError as e:
         print(f"error: invalid --port: {e}", file=sys.stderr)
         return 1
 
     if file_arg is not None:
         try:
-            spec = build_file_spec(file_arg, fmt)
+            spec = build_file_spec(file_arg, fmt, label)
         except SystemExit as e:
             print(str(e), file=sys.stderr)
             return 1

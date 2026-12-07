@@ -905,6 +905,14 @@ body {
   border-color: var(--squid-accent);
 }
 
+.html-iframe {
+  width: 100%;
+  min-height: 60vh;
+  border: none;
+  border-radius: 6px;
+  background: #1a1018;
+}
+
 .custom-invalid {
   color: var(--ink-dim);
   font-size: 0.85rem;

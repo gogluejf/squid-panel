@@ -87,7 +87,7 @@ const server = createServer((req, res) => {
     req.on('data', chunk => {
       body += chunk;
       // Guard against absurd payloads (1 MiB cap).
-      if (body.length > 1_048_576 && !settled) {
+      if (body.length > 10_485_760 && !settled) {
         settled = true;
         res.writeHead(413, { 'Content-Type': 'text/plain' });
         res.end('payload too large');
