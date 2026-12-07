@@ -22,9 +22,10 @@ export function Html({ html }: HtmlProps) {
 
   // srcDoc iframes have no base URL, so clicking an href="#section" link
   // attempts a navigation the sandbox blocks — blanking the page. Inject a
-  // tiny handler that turns in-page anchor clicks into smooth scrolls, so
-  // menu navigation works without loosening the sandbox.
-  const anchorFix = `<script>document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null;if(!a)return;e.preventDefault();var id=decodeURIComponent(a.getAttribute('href').slice(1));var el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});<\/script>`;
+  // capture-phase handler that turns in-page anchor clicks into smooth
+  // scrolls. The page's own hamburger handler must keep working, so we
+  // never stopPropagation — only preventDefault on anchor clicks.
+  const anchorFix = `<script>document.addEventListener('click',function(e){var t=e.target;var a=t&&t.closest?t.closest('a[href^="#"]'):null;if(!a)return;e.preventDefault();var id=decodeURIComponent(a.getAttribute('href').slice(1));var el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},true);<\/script>`;
   const srcDoc = html.includes('</body>')
     ? html.replace('</body>', `${anchorFix}</body>`)
     : `${html}${anchorFix}`;
