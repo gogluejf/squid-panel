@@ -25,7 +25,9 @@ function App() {
         )}
       </main>
       <footer className="nav-space">
-        {/* Future navigation buttons */}
+        <button className="nav-btn" type="button" aria-label="Previous">◀</button>
+        <span className="nav-indicator">—</span>
+        <button className="nav-btn" type="button" aria-label="Next">▶</button>
       </footer>
     </div>
   );

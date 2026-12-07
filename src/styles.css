@@ -66,6 +66,36 @@ body {
   min-height: 56px;
   background: rgba(6, 18, 31, 0.85);
   border-top: 1px solid var(--squid-accent-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 0 1rem;
+}
+
+/* Nav buttons (prev/next) — wired later to the deck companion navigation */
+.nav-btn {
+  background: transparent;
+  border: 1px solid var(--squid-accent-dim);
+  color: var(--squid-accent);
+  border-radius: 8px;
+  padding: 0.35rem 1rem;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.nav-btn:hover {
+  background: rgba(41, 211, 194, 0.12);
+  border-color: var(--squid-accent);
+}
+
+.nav-indicator {
+  color: var(--ink-dim);
+  font-family: var(--mono, monospace);
+  font-size: 0.85rem;
+  min-width: 3rem;
+  text-align: center;
 }
 /* WebSocket status indicator */
 .ws-status {
