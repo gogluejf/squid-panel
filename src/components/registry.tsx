@@ -9,6 +9,7 @@ import { Flow } from './Flow';
 import { Media } from './Media';
 import { Progress } from './Progress';
 import { Status } from './Status';
+import { Timer } from './Timer';
 
 /** Props every renderer may receive (the spec object minus its `type`).
  *  Each concrete component defines its own narrow props interface; the
@@ -22,6 +23,7 @@ export const registry: Record<string, ComponentType<any>> = {
   media: Media,
   progress: Progress,
   status: Status,
+  timer: Timer,
 };
 
 export function resolveRenderer(type: unknown): ComponentType<any> | null {
