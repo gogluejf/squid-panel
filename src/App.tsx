@@ -8,8 +8,8 @@ function App() {
   return (
     <div className="pane">
       <header className="brand">
-        <img src="/assets/squid-os.png" alt="Squid-OS" />
-        <span className="brand-name">Squid-OS</span>
+        <img src="/assets/squid-mark.png" alt="Squid-OS" className="brand-mark" />
+        <img src="/assets/squid-logo.png" alt="Squid OS" className="brand-logo" />
         <span className={`ws-status ${connected ? 'ws-online' : 'ws-offline'}`}>
           {connected ? '● ws' : '○ ws'}
         </span>

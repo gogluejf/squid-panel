@@ -34,26 +34,29 @@ body {
   height: 100vh;
 }
 
-/* Header: brand bar with logo */
+/* Header: brand bar with logo (website design system: gold/orange on deep plum) */
 .brand {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   padding: 0.6rem 1rem;
-  background: rgba(6, 18, 31, 0.85);
-  border-bottom: 1px solid var(--squid-accent-dim);
+  background: rgba(36, 26, 32, 0.9);
+  border-bottom: 1px solid rgba(240, 192, 64, 0.14);
 }
 
-.brand img {
-  height: 40px;
+.brand-mark {
+  height: 34px;
   width: auto;
 }
 
-.brand-name {
-  font-size: 1.1rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--squid-accent);
+.brand-logo {
+  height: 30px;
+  width: auto;
+}
+
+.ws-status {
+  margin-left: auto;
+  font-size: 0.8rem;
 }
 
 /* Main visual zone: takes all remaining space */
