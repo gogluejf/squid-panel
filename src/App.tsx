@@ -7,10 +7,12 @@ function App() {
   const [viewIndex, setViewIndex] = useState(0);
 
   // specs[0] is newest. viewIndex 0 = newest, viewIndex N = Nth older.
+  // "prev" (◀) = go back in time = older = index+1
+  // "next" (▶) = go forward in time = newer = index-1
   const current = specs[viewIndex];
   const total = specs.length;
-  const canPrev = viewIndex > 0;
-  const canNext = viewIndex < total - 1;
+  const canPrev = viewIndex < total - 1;  // can go older?
+  const canNext = viewIndex > 0;          // can go newer?
 
   return (
     <div className="pane">
@@ -23,7 +25,7 @@ function App() {
       <main className="visual-zone">
         {total > 1 && (
           <div className="spec-counter">
-            {viewIndex + 1}/{total}
+            {total - viewIndex}/{total}
             {(current?.spec as any)?.label && <span className="spec-label"> — {(current.spec as any).label}</span>}
           </div>
         )}
@@ -37,7 +39,7 @@ function App() {
         <button
           className="step-btn prev"
           type="button"
-          aria-label="Previous spec"
+          aria-label="Older spec"
           disabled={!canPrev}
           onClick={() => setViewIndex(i => Math.min(i + 1, total - 1))}
         >
@@ -49,7 +51,7 @@ function App() {
         <button
           className="step-btn next"
           type="button"
-          aria-label="Next spec"
+          aria-label="Newer spec"
           disabled={!canNext}
           onClick={() => setViewIndex(i => Math.max(i - 1, 0))}
         >
