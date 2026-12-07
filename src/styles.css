@@ -69,3 +69,41 @@ body {
   background: rgba(6, 18, 31, 0.85);
   border-top: 1px solid var(--squid-accent-dim);
 }
+/* WebSocket status indicator */
+.ws-status {
+  margin-left: auto;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+}
+
+.ws-online {
+  color: var(--squid-accent);
+}
+
+.ws-offline {
+  color: var(--ink-dim);
+}
+
+/* Latest spec JSON preview */
+.spec-preview h2 {
+  font-size: 0.9rem;
+  color: var(--ink-dim);
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.spec-preview pre {
+  background: rgba(6, 18, 31, 0.7);
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 6px;
+  padding: 0.75rem;
+  font-size: 0.85rem;
+  overflow: auto;
+  max-height: 60vh;
+}
+
+.spec-empty {
+  color: var(--ink-dim);
+  font-style: italic;
+}
