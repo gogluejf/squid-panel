@@ -38,6 +38,15 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Counter stays visible above scroll content on mobile */
+.spec-counter {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(6, 18, 31, 0.92);
+  padding: 0.4rem 0;
+}
+
 /* Header: brand bar with logo (website design system: gold/orange on deep plum) */
 .brand {
   display: flex;
@@ -63,6 +72,7 @@ body {
   flex: 1;
   overflow: auto;
   padding: 1rem;
+  padding-top: calc(1rem + env(safe-area-inset-top, 0px));
   display: flex;
   flex-direction: column;
   align-items: center;
