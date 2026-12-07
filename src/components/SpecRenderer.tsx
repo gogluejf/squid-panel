@@ -1,0 +1,51 @@
+// SpecRenderer — looks up a spec's `type` in the registry and renders the
+// matching component with the spec's remaining fields as props.
+// Unknown/invalid types render a fallback card (general rule from
+// milestone 2: unknown spec types show a fallback card).
+
+import { resolveRenderer } from './registry';
+
+export interface SpecRendererProps {
+  spec: unknown;
+}
+
+export function SpecRenderer({ spec }: SpecRendererProps) {
+  // Non-object specs (null, arrays, primitives, parse errors) → fallback.
+  if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) {
+    return <FallbackCard spec={spec} reason="Spec is not a JSON object." />;
+  }
+
+  const record = spec as Record<string, unknown>;
+  const { type, ...props } = record;
+  const Renderer = resolveRenderer(type);
+
+  if (!Renderer) {
+    return (
+      <FallbackCard
+        spec={spec}
+        reason={
+          typeof type === 'string'
+            ? `No renderer registered for type "${type}".`
+            : 'Spec is missing a string "type" field.'
+        }
+      />
+    );
+  }
+
+  return <Renderer {...props} />;
+}
+
+interface FallbackCardProps {
+  spec: unknown;
+  reason: string;
+}
+
+export function FallbackCard({ spec, reason }: FallbackCardProps) {
+  return (
+    <section className="fallback-card">
+      <h3 className="fallback-title">Unknown spec</h3>
+      <p className="fallback-reason">{reason}</p>
+      <pre className="fallback-raw">{JSON.stringify(spec, null, 2)}</pre>
+    </section>
+  );
+}

@@ -1,4 +1,5 @@
 import { useSpecSocket } from './useSpecSocket';
+import { SpecRenderer } from './components/SpecRenderer';
 
 function App() {
   const { connected, specs } = useSpecSocket();
@@ -14,13 +15,12 @@ function App() {
         </span>
       </header>
       <main className="visual-zone">
-        {/* Full component renders arrive in milestone 2. For now show the
-            latest spec received over the WebSocket as a JSON preview. */}
+        {/* Render the latest spec through the component registry; unknown
+            types get a fallback card from SpecRenderer. No key here on
+            purpose: reusing the DOM lets CSS transitions animate state
+            changes on re-renders. */}
         {latest ? (
-          <section className="spec-preview">
-            <h2>Latest spec</h2>
-            <pre>{JSON.stringify(latest.spec, null, 2)}</pre>
-          </section>
+          <SpecRenderer spec={latest.spec} />
         ) : (
           <p className="spec-empty">No specs yet — waiting for agent…</p>
         )}

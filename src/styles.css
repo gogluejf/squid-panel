@@ -107,3 +107,138 @@ body {
   color: var(--ink-dim);
   font-style: italic;
 }
+
+/* ---- Progress component ---- */
+.progress {
+  background: rgba(6, 18, 31, 0.55);
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+}
+
+.progress-title {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+}
+
+.steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  /* The transition is what makes state changes animate: when a step's
+     data-state flips (done → active), background/color/opacity glide. */
+  transition:
+    background-color 350ms ease,
+    border-color 350ms ease,
+    color 350ms ease,
+    opacity 350ms ease;
+}
+
+.step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  transition:
+    background-color 350ms ease,
+    color 350ms ease,
+    border-color 350ms ease;
+}
+
+.step-name {
+  transition: color 350ms ease;
+}
+
+/* Done */
+.step[data-state='done'] {
+  color: var(--ink-dim);
+  opacity: 0.75;
+}
+
+.step[data-state='done'] .step-icon {
+  background: var(--squid-accent-dim);
+  color: var(--ocean-deep);
+}
+
+/* Active — distinct styling + subtle pulse so it pops */
+.step[data-state='active'] {
+  background: rgba(41, 211, 194, 0.12);
+  border-color: var(--squid-accent-dim);
+  color: var(--ink);
+}
+
+.step[data-state='active'] .step-icon {
+  background: var(--squid-accent);
+  color: var(--ocean-deep);
+  animation: step-active-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes step-active-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(41, 211, 194, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(41, 211, 194, 0);
+  }
+}
+
+/* Pending */
+.step[data-state='pending'] {
+  color: var(--ink-dim);
+  opacity: 0.55;
+}
+
+.step[data-state='pending'] .step-icon {
+  border: 1px solid var(--ink-dim);
+  color: var(--ink-dim);
+}
+
+/* ---- Fallback card (unknown spec types) ---- */
+.fallback-card {
+  background: rgba(6, 18, 31, 0.55);
+  border: 1px dashed var(--ink-dim);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+}
+
+.fallback-title {
+  font-size: 0.9rem;
+  color: var(--ink-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.4rem;
+}
+
+.fallback-reason {
+  font-size: 0.9rem;
+  color: var(--ink);
+  margin-bottom: 0.6rem;
+}
+
+.fallback-raw {
+  background: rgba(6, 18, 31, 0.7);
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 6px;
+  padding: 0.75rem;
+  font-size: 0.85rem;
+  overflow: auto;
+  max-height: 50vh;
+}

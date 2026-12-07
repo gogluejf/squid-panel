@@ -1,0 +1,20 @@
+// Renderer registry — maps spec `type` strings to React components.
+// Registry-first: new component types are added here (or merged in) without
+// touching the rendering engine or App.
+
+import type { ComponentType } from 'react';
+import { Progress } from './Progress';
+
+/** Props every renderer may receive (the spec object minus its `type`).
+ *  Each concrete component defines its own narrow props interface; the
+ *  registry accepts `any` so specs are validated inside the components. */
+export type SpecProps = Record<string, unknown>;
+
+export const registry: Record<string, ComponentType<any>> = {
+  progress: Progress,
+};
+
+export function resolveRenderer(type: unknown): ComponentType<any> | null {
+  if (typeof type !== 'string') return null;
+  return registry[type] ?? null;
+}
