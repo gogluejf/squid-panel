@@ -890,6 +890,21 @@ body {
   height: auto;
 }
 
+.custom-download {
+  color: var(--squid-accent);
+  font-size: 0.8rem;
+  text-decoration: none;
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 4px;
+  padding: 0.25rem 0.75rem;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.custom-download:hover {
+  background: rgba(41, 211, 194, 0.12);
+  border-color: var(--squid-accent);
+}
+
 .custom-invalid {
   color: var(--ink-dim);
   font-size: 0.85rem;

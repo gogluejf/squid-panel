@@ -60,6 +60,7 @@ export function Custom({ svg, html }: CustomProps) {
           alt="custom svg"
           style={aspectRatio ? { aspectRatio } : undefined}
         />
+        <a className="custom-download" href={dataUri} download="custom.svg">Download SVG</a>
       </section>
     );
   }
