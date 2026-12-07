@@ -34,6 +34,8 @@ body {
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Header: brand bar with logo (website design system: gold/orange on deep plum) */
@@ -911,6 +913,16 @@ body {
   border: none;
   border-radius: 6px;
   background: #fff;
+  display: block;
+}
+
+/* HTML component: borderless full-width, no card padding — the page
+   renders edge-to-edge like a browser tab. */
+.custom:has(.html-iframe) {
+  padding: 0;
+  border: none;
+  background: transparent;
+  gap: 0;
 }
 
 .custom-invalid {
