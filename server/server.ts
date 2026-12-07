@@ -119,6 +119,21 @@ const server = createServer((req, res) => {
 
 const wss = new WebSocketServer({ server });
 
+// Ring buffer of recent specs (last 100) so late-joining clients (phone,
+// second pane) sync to the same state instead of diverging per-device.
+const HISTORY_MAX = 100;
+const history: string[] = [];
+
+function recordAndBroadcast(payload: string): void {
+  history.push(payload);
+  if (history.length > HISTORY_MAX) history.shift();
+  wss.clients.forEach(client => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(payload);
+    }
+  });
+}
+
 function clientCount(): number {
   let n = 0;
   wss.clients.forEach(c => {
@@ -128,15 +143,17 @@ function clientCount(): number {
 }
 
 function broadcast(payload: string): void {
-  wss.clients.forEach(client => {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(payload);
-    }
-  });
+  recordAndBroadcast(payload);
 }
 
 wss.on('connection', ws => {
   console.log('[server] client connected (%d total)', clientCount());
+
+  // Sync late-joiners: send the full history (oldest → newest) so every
+  // client has the same buffer regardless of when it connected.
+  for (const payload of history) {
+    if (ws.readyState === WebSocket.OPEN) ws.send(payload);
+  }
 
   ws.on('message', data => {
     // Clients echoing raw JSON specs over the socket are broadcast too.
