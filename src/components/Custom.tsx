@@ -23,8 +23,6 @@ function InvalidNote({ reason }: { reason: string }) {
 }
 
 export function Custom({ svg, html }: CustomProps) {
-  // Both provided: prefer svg (documented decision — svg is the primary use
-  // case; html is the fallback for snippets).
   const source: unknown = svg !== undefined ? svg : html;
   const kind = svg !== undefined ? 'svg' : 'html';
 
@@ -39,18 +37,19 @@ export function Custom({ svg, html }: CustomProps) {
     );
   }
 
-  // Sanitize, then inject. For SVG, skip the HTML sanitizer — DOMParser
-  // doesn't preserve SVG namespace correctly on serialize, which strips the
-  // content. SVG is inherently safer (no script execution via markup alone
-  // unless <script> is embedded, which we still strip manually).
-  let output: string;
+  // For SVG: convert to data URI and render as <img> — this avoids all
+  // dangerouslySetInnerHTML/namespace issues and is inherently safe.
   if (kind === 'svg') {
-    // Manual SVG sanitization: strip <script> tags only.
-    output = source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-  } else {
-    output = sanitizeHtml(source);
+    const cleanSvg = source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    const dataUri = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(cleanSvg)))}`;
+    return (
+      <section className="custom">
+        <img src={dataUri} alt="custom svg" style={{ maxWidth: '100%', maxHeight: '60vh' }} />
+      </section>
+    );
   }
 
+  const output = sanitizeHtml(source);
   return (
     <section
       className="custom"
