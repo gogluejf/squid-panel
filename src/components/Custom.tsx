@@ -18,7 +18,7 @@ function InvalidNote({ reason }: { reason: string }) {
   return (
     <section className="custom">
       <p className="custom-invalid">{reason}</p>
-    </section>
+      </section>
   );
 }
 
@@ -37,18 +37,15 @@ export function Custom({ svg, html }: CustomProps) {
     );
   }
 
-  // For SVG: convert to data URI and render as <img> — this avoids all
-  // dangerouslySetInnerHTML/namespace issues and is inherently safe.
+  // For SVG: render inline via data-URI <img> styled like other components.
+  // (Inline <svg> via dangerouslySetInnerHTML hits namespace issues; the
+  // data-URI img renders identically and is inherently safe.)
   if (kind === 'svg') {
     const cleanSvg = source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
     const dataUri = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(cleanSvg)))}`;
     return (
-      <section className="custom" style={{ border: '2px solid lime', padding: '1rem' }}>
-        <p style={{ color: 'lime', marginBottom: '0.5rem' }}>SVG CUSTOM COMPONENT — img below:</p>
-        <img src={dataUri} alt="custom svg" style={{ maxWidth: '100%', maxHeight: '60vh', border: '1px solid red' }} />
-        <p style={{ color: '#a89aa2', fontSize: '0.7rem', marginTop: '0.5rem' }}>
-          SVG length: {cleanSvg.length} chars
-        </p>
+      <section className="custom">
+        <img className="custom-svg" src={dataUri} alt="custom svg" />
       </section>
     );
   }
