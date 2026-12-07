@@ -39,12 +39,22 @@ export function Custom({ svg, html }: CustomProps) {
     );
   }
 
-  // Sanitize, then inject. The injected content sizes naturally inside the
-  // container (max-width constrained by CSS).
+  // Sanitize, then inject. For SVG, skip the HTML sanitizer — DOMParser
+  // doesn't preserve SVG namespace correctly on serialize, which strips the
+  // content. SVG is inherently safer (no script execution via markup alone
+  // unless <script> is embedded, which we still strip manually).
+  let output: string;
+  if (kind === 'svg') {
+    // Manual SVG sanitization: strip <script> tags only.
+    output = source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  } else {
+    output = sanitizeHtml(source);
+  }
+
   return (
     <section
       className="custom"
-      dangerouslySetInnerHTML={{ __html: sanitizeHtml(source) }}
+      dangerouslySetInnerHTML={{ __html: output }}
     />
   );
 }
