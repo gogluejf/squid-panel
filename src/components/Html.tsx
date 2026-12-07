@@ -20,11 +20,20 @@ export function Html({ html }: HtmlProps) {
     return <InvalidNote reason="invalid spec: `html` must be a non-empty string" />;
   }
 
+  // srcDoc iframes have no base URL, so clicking an href="#section" link
+  // attempts a navigation the sandbox blocks — blanking the page. Inject a
+  // tiny handler that turns in-page anchor clicks into smooth scrolls, so
+  // menu navigation works without loosening the sandbox.
+  const anchorFix = `<script>document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null;if(!a)return;e.preventDefault();var id=decodeURIComponent(a.getAttribute('href').slice(1));var el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});<\/script>`;
+  const srcDoc = html.includes('</body>')
+    ? html.replace('</body>', `${anchorFix}</body>`)
+    : `${html}${anchorFix}`;
+
   return (
     <section className="custom">
       <iframe
         className="html-iframe"
-        srcDoc={html}
+        srcDoc={srcDoc}
         sandbox="allow-scripts"
         title="html content"
       />
