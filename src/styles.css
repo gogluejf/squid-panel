@@ -445,3 +445,98 @@ body {
   padding: 0.25rem 0;
   text-align: center;
 }
+
+/* ---- Code component ---- */
+.code {
+  background: rgba(6, 18, 31, 0.55);
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  overflow: auto;
+}
+
+/* Shiki output: full-bleed block that matches the pane's code styling. */
+.code-highlight pre {
+  background: rgba(6, 18, 31, 0.7);
+  border-radius: 6px;
+  padding: 0.75rem;
+  overflow: auto;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.code-highlight pre code {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+}
+
+/* Plain (unhighlighted / failed / unknown-language) code block. */
+.code-plain {
+  background: rgba(6, 18, 31, 0.7);
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 6px;
+  padding: 0.75rem;
+  font-size: 0.85rem;
+  overflow: auto;
+  line-height: 1.5;
+}
+
+.code-plain code {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+}
+
+/* Sanitized markdown output. */
+.markdown-body {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3 {
+  margin: 0.75rem 0 0.4rem;
+  color: var(--squid-accent);
+}
+
+.markdown-body p {
+  margin: 0.4rem 0;
+}
+
+.markdown-body code {
+  background: rgba(6, 18, 31, 0.7);
+  border-radius: 4px;
+  padding: 0.1rem 0.3rem;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-size: 0.85em;
+}
+
+.markdown-body pre {
+  background: rgba(6, 18, 31, 0.7);
+  border-radius: 6px;
+  padding: 0.75rem;
+  overflow: auto;
+  margin: 0.5rem 0;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0.4rem 0 0.4rem 1.25rem;
+}
+
+.markdown-body a {
+  color: var(--squid-accent);
+}
+
+.code-empty {
+  color: var(--ink-dim);
+  font-style: italic;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.25rem;
+}
+
+.code-invalid {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+  padding: 0.25rem 0;
+}

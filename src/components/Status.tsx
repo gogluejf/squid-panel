@@ -22,16 +22,7 @@ function looksLikeSvg(icon: string): boolean {
   return icon.trimStart().toLowerCase().startsWith('<svg');
 }
 
-// Small, best-effort sanitizer: remove script elements, all on* event
-// handler attributes (quoted or bare), and javascript: URLs.
-function sanitizeSvg(markup: string): string {
-  return markup
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
-    .replace(/\son\w+\s*=\s*"[^"]*"/gi, '')
-    .replace(/\son\w+\s*=\s*'[^']*'/gi, '')
-    .replace(/\son\w+\s*=\s*[^\s>]+/gi, '')
-    .replace(/javascript\s*:/gi, '');
-}
+import { sanitizeHtml } from './sanitize';
 
 function renderIcon(icon: string) {
   if (typeof icon === 'string' && looksLikeSvg(icon)) {
@@ -40,7 +31,7 @@ function renderIcon(icon: string) {
       <span
         className="status-icon"
         aria-hidden="true"
-        dangerouslySetInnerHTML={{ __html: sanitizeSvg(icon) }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(icon) }}
       />
     );
   }
