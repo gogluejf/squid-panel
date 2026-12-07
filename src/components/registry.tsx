@@ -7,6 +7,7 @@ import { Chart } from './Chart';
 import { Code } from './Code';
 import { Custom } from './Custom';
 import { Flow } from './Flow';
+import { Gauge } from './Gauge';
 import { Media } from './Media';
 import { Notification } from './Notification';
 import { Progress } from './Progress';
@@ -25,6 +26,7 @@ export const registry: Record<string, ComponentType<any>> = {
   code: Code,
   custom: Custom,
   flow: Flow,
+  gauge: Gauge,
   media: Media,
   notification: Notification,
   progress: Progress,
