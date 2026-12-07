@@ -4,6 +4,7 @@
 
 import type { ComponentType } from 'react';
 import { Progress } from './Progress';
+import { Status } from './Status';
 
 /** Props every renderer may receive (the spec object minus its `type`).
  *  Each concrete component defines its own narrow props interface; the
@@ -12,6 +13,7 @@ export type SpecProps = Record<string, unknown>;
 
 export const registry: Record<string, ComponentType<any>> = {
   progress: Progress,
+  status: Status,
 };
 
 export function resolveRenderer(type: unknown): ComponentType<any> | null {

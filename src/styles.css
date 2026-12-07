@@ -242,3 +242,95 @@ body {
   overflow: auto;
   max-height: 50vh;
 }
+
+/* ---- Status component ---- */
+.status {
+  background: rgba(6, 18, 31, 0.55);
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: var(--ink);
+  transition:
+    background-color 350ms ease,
+    border-color 350ms ease,
+    color 350ms ease;
+}
+
+.status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  transition:
+    background-color 350ms ease,
+    color 350ms ease,
+    border-color 350ms ease;
+}
+
+.status-label {
+  font-size: 0.95rem;
+  transition: color 350ms ease;
+}
+
+.status-invalid {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+  padding: 0.25rem 0.75rem;
+}
+
+/* Default (no state): neutral */
+.status-row:not([data-state]) .status-icon {
+  border: 1px solid var(--ink-dim);
+  color: var(--ink-dim);
+}
+
+/* ok — green */
+.status-row[data-state='ok'] .status-icon {
+  background: rgba(52, 199, 123, 0.15);
+  border: 1px solid #34c77b;
+  color: #34c77b;
+}
+
+.status-row[data-state='ok'] .status-label {
+  color: #34c77b;
+}
+
+/* warn — amber */
+.status-row[data-state='warn'] .status-icon {
+  background: rgba(255, 193, 7, 0.15);
+  border: 1px solid #ffc107;
+  color: #ffc107;
+}
+
+.status-row[data-state='warn'] .status-label {
+  color: #ffc107;
+}
+
+/* error — red */
+.status-row[data-state='error'] .status-icon {
+  background: rgba(255, 82, 82, 0.15);
+  border: 1px solid #ff5252;
+  color: #ff5252;
+}
+
+.status-row[data-state='error'] .status-label {
+  color: #ff5252;
+}
