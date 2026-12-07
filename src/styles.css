@@ -907,10 +907,10 @@ body {
 
 .html-iframe {
   width: 100%;
-  min-height: 60vh;
+  height: 80vh;
   border: none;
   border-radius: 6px;
-  background: #1a1018;
+  background: #fff;
 }
 
 .custom-invalid {
