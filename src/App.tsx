@@ -25,12 +25,21 @@ function App() {
         )}
       </main>
       <footer className="nav-space">
-        <button className="nav-btn" type="button" aria-label="Previous">◀</button>
-        <span className="nav-indicator">—</span>
+        <button className="skip-btn" type="button" aria-label="First slide">
+          <svg viewBox="0 0 24 24"><path d="M11 18l-6-6 6-6"/><path d="M18 18l-6-6 6-6"/></svg>
+        </button>
+        <button className="step-btn prev" type="button" aria-label="Previous">
+          <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
         <button className="nav-fab" type="button" aria-label="Squid companion">
           <img src="/assets/squid-mark.png" alt="squid" />
         </button>
-        <button className="nav-btn" type="button" aria-label="Next">▶</button>
+        <button className="step-btn next" type="button" aria-label="Next">
+          <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <button className="skip-btn" type="button" aria-label="Last slide">
+          <svg viewBox="0 0 24 24"><path d="M13 18l6-6-6-6"/><path d="M6 18l6-6-6-6"/></svg>
+        </button>
       </footer>
     </div>
   );
