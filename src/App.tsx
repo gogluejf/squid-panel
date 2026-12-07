@@ -27,6 +27,9 @@ function App() {
       <footer className="nav-space">
         <button className="nav-btn" type="button" aria-label="Previous">◀</button>
         <span className="nav-indicator">—</span>
+        <button className="nav-fab" type="button" aria-label="Squid companion">
+          <img src="/assets/squid-mark.png" alt="squid" />
+        </button>
         <button className="nav-btn" type="button" aria-label="Next">▶</button>
       </footer>
     </div>

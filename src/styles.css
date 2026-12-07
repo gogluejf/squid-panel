@@ -97,6 +97,33 @@ body {
   min-width: 3rem;
   text-align: center;
 }
+
+/* Squid FAB — sponge-style gold outline avatar (companion.html voice-fab pattern) */
+.nav-fab {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(23, 24, 31, 0.97);
+  border: 2.5px solid var(--gold, #f0c040);
+  box-shadow: 0 0 0 4px rgba(240, 192, 64, 0.12), 0 4px 18px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.2s, border-color 0.2s;
+}
+
+.nav-fab img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.nav-fab:hover {
+  transform: scale(1.06);
+  border-color: var(--orange, #f08912);
+}
 /* WebSocket status indicator */
 .ws-status {
   margin-left: auto;
