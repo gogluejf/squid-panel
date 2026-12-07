@@ -70,10 +70,12 @@ const server = createServer((req, res) => {
     const ext = extname(file).toLowerCase();
     const mime = MIME[ext] ?? 'application/octet-stream';
     const st = statSync(file);
+    const filename = file.slice(file.lastIndexOf('/') + 1);
     res.writeHead(200, {
       'Content-Type': mime,
       'Content-Length': String(st.size),
       'Cache-Control': 'no-cache',
+      'Content-Disposition': `attachment; filename="${filename}"`,
     });
     createReadStream(file).pipe(res);
     return;

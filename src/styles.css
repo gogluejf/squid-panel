@@ -68,7 +68,7 @@ body {
 }
 
 /* Bottom nav space: reserved, empty for now */
-/* Nav bar — companion.html nav pattern: skip buttons (<< >>), step arrows (< >), squid FAB */
+/* Nav bar — prev/next arrows + squid FAB */
 .nav-space {
   min-height: 72px;
   background: rgba(30, 20, 32, 0.95);
@@ -80,7 +80,7 @@ body {
   padding: 0 1rem;
 }
 
-/* Step arrows — companion step-btn style */
+/* Step arrows */
 .step-btn {
   width: 46px;
   height: 46px;
@@ -94,13 +94,21 @@ body {
   cursor: pointer;
   user-select: none;
   box-shadow: 0 0 0 3px rgba(240, 192, 64, 0.1), 0 4px 14px rgba(0, 0, 0, 0.45);
-  transition: transform 0.1s ease, box-shadow 0.18s ease, background 0.18s ease;
+  transition: transform 0.1s ease, box-shadow 0.18s ease, background 0.18s ease, opacity 0.18s ease;
 }
 
-.step-btn:active {
+.step-btn:active:not(:disabled) {
   background: rgba(240, 192, 64, 0.18);
   transform: scale(0.95);
   box-shadow: 0 0 0 5px rgba(240, 192, 64, 0.22), 0 0 18px rgba(240, 192, 64, 0.45);
+}
+
+.step-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+  border-color: rgba(168, 154, 162, 0.3);
+  color: #a89aa2;
+  box-shadow: none;
 }
 
 .step-btn svg {
@@ -113,40 +121,7 @@ body {
   stroke-linejoin: round;
 }
 
-/* Skip buttons — companion skip-btn style (dim, outer) */
-.skip-btn {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: rgba(23, 24, 31, 0.97);
-  border: 1.5px solid rgba(168, 154, 162, 0.5);
-  color: #a89aa2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  user-select: none;
-  box-shadow: 0 0 0 3px rgba(168, 154, 162, 0.08), 0 4px 14px rgba(0, 0, 0, 0.45);
-  transition: transform 0.1s ease, box-shadow 0.18s ease, background 0.18s ease;
-}
-
-.skip-btn:active {
-  background: rgba(168, 154, 162, 0.18);
-  transform: scale(0.95);
-  box-shadow: 0 0 0 5px rgba(168, 154, 162, 0.2), 0 0 18px rgba(168, 154, 162, 0.4);
-}
-
-.skip-btn svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Squid FAB — companion voice-fab style */
+/* Squid FAB */
 .nav-fab {
   width: 64px;
   height: 64px;
@@ -171,6 +146,19 @@ body {
 .nav-fab:hover {
   transform: scale(1.06);
   border-color: #f08912;
+}
+
+/* Spec counter + label */
+.spec-counter {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-dim);
+  font-family: var(--mono, monospace);
+  margin-bottom: 0.5rem;
+}
+
+.spec-label {
+  color: var(--squid-accent);
 }
 /* WebSocket status indicator */
 .ws-status {
@@ -530,6 +518,21 @@ body {
   font-family: var(--mono, monospace);
   text-align: center;
   word-break: break-all;
+}
+
+.media-download {
+  color: var(--squid-accent);
+  font-size: 0.8rem;
+  text-decoration: none;
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 4px;
+  padding: 0.25rem 0.75rem;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.media-download:hover {
+  background: rgba(41, 211, 194, 0.12);
+  border-color: var(--squid-accent);
 }
 
 .media-image {

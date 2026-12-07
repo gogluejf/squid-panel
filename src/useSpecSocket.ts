@@ -43,7 +43,7 @@ export function useSpecSocket(url = `ws://${window.location.hostname}:9377`): {
           spec = { parseError: true };
         }
         setSpecs(prev =>
-          [{ receivedAt: Date.now(), raw, spec }, ...prev].slice(0, 10),
+          [{ receivedAt: Date.now(), raw, spec }, ...prev].slice(0, 100),
         );
       };
 

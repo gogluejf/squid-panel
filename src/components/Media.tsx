@@ -76,6 +76,7 @@ export function Media({ path }: MediaProps) {
       <section className="media">
         <img className="media-image" src={src} alt={`media: ${path}`} />
         <p className="media-name">{name}</p>
+        <a className="media-download" href={src} download={name}>Download</a>
       </section>
     );
   }
@@ -86,6 +87,7 @@ export function Media({ path }: MediaProps) {
           Audio not supported: {path}
         </audio>
         <p className="media-name">{name}</p>
+        <a className="media-download" href={src} download={name}>Download</a>
       </section>
     );
   }
@@ -96,6 +98,7 @@ export function Media({ path }: MediaProps) {
           Video not supported: {path}
         </video>
         <p className="media-name">{name}</p>
+        <a className="media-download" href={src} download={name}>Download</a>
       </section>
     );
   }
