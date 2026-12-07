@@ -32,6 +32,7 @@ MEDIA_EXTS = {
     '.mp4': 'video', '.webm': 'video',
 }
 TEXT_EXTS = {'.md', '.markdown', '.txt', '.json', '.py', '.ts', '.js', '.sh', '.yaml', '.yml'}
+SVG_EXTS = {'.svg'}
 
 
 def parse_args(argv):
@@ -70,6 +71,13 @@ def build_file_spec(path: str, fmt):
     abs_path = os.path.abspath(path)
     if ext in MEDIA_EXTS:
         return {"type": "media", "path": f"/file?path={urllib.parse.quote(abs_path)}"}
+    if ext in SVG_EXTS:
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read()
+        except OSError as e:
+            raise SystemExit(f"error: cannot read {path}: {e}")
+        return {"type": "svg", "svg": content}
     if ext in TEXT_EXTS or fmt == "markdown":
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as f:

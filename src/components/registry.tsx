@@ -5,7 +5,8 @@
 import type { ComponentType } from 'react';
 import { Chart } from './Chart';
 import { Code } from './Code';
-import { Custom } from './Custom';
+import { Svg } from './Svg';
+import { Html } from './Html';
 import { Flow } from './Flow';
 import { Gauge } from './Gauge';
 import { Media } from './Media';
@@ -24,7 +25,8 @@ export type SpecProps = Record<string, unknown>;
 export const registry: Record<string, ComponentType<any>> = {
   chart: Chart,
   code: Code,
-  custom: Custom,
+  svg: Svg,
+  html: Html,
   flow: Flow,
   gauge: Gauge,
   media: Media,
