@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""visual-show — POST a JSON visual spec to the squid-visual spec server.
+
+Usage:
+    visual-show '<json>'
+    echo '<json>' | visual-show -
+
+Port resolution: --port flag > $SQUID_VISUAL_PORT > 9377.
+
+Implementation note: uses stdlib urllib (no requests dependency) so the CLI
+works with a bare Python 3 install.
+"""
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+DEFAULT_PORT = 9377
+
+
+def parse_args(argv):
+    port = int(os.environ.get("SQUID_VISUAL_PORT", DEFAULT_PORT))
+    args = argv[1:]
+    spec_arg = None
+    i = 0
+    while i < len(args):
+        if args[i] == "--port":
+            if i + 1 >= len(args):
+                raise SystemExit("error: --port requires a value")
+            port = int(args[i + 1])
+            i += 2
+        else:
+            spec_arg = args[i]
+            i += 1
+    return port, spec_arg
+
+
+def main():
+    try:
+        port, spec_arg = parse_args(sys.argv)
+    except ValueError as e:
+        print(f"error: invalid --port: {e}", file=sys.stderr)
+        return 1
+
+    if spec_arg is None:
+        print("Usage: visual-show '<json>'", file=sys.stderr)
+        print("       cat spec.json | visual-show -", file=sys.stderr)
+        return 1
+
+    if spec_arg == "-":
+        spec_arg = sys.stdin.read()
+
+    try:
+        spec = json.loads(spec_arg)
+    except json.JSONDecodeError as e:
+        print(f"error: invalid JSON: {e}", file=sys.stderr)
+        return 1
+
+    url = f"http://localhost:{port}/spec"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(spec).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            body = resp.read().decode("utf-8", errors="replace").strip()
+    except urllib.error.URLError as e:
+        print(
+            f"error: could not reach spec server at {url} ({e.reason}). "
+            "Is squid-visual.service running?",
+            file=sys.stderr,
+        )
+        return 1
+
+    print("✓ Sent to pane")
+    if body:
+        print(f"  server response: {body}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
