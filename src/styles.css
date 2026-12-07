@@ -935,3 +935,114 @@ body {
   color: var(--ink-dim);
   font-style: italic;
 }
+
+/* ---- Timeline (2.11) ---- */
+
+.timeline {
+  padding: 0.5rem 0;
+  overflow-y: auto;
+}
+
+/* Vertical rail: a line down the left edge, dots pinned on top of it. */
+.timeline-rail {
+  list-style: none;
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 1.6rem;
+}
+
+.timeline-rail::before {
+  content: '';
+  position: absolute;
+  left: 0.42rem;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  width: 2px;
+  background: var(--squid-accent-dim);
+  opacity: 0.4;
+}
+
+.timeline-event {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+}
+
+/* State dot, centered on the rail. */
+.timeline-dot {
+  position: absolute;
+  left: -1.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  border: 2px solid var(--ink-dim);
+  background: var(--ocean-deep);
+  transition: background 250ms ease, border-color 250ms ease;
+}
+
+.timeline-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.timeline-label {
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+/* Default (no/invalid state): treated as 'pending' — dimmed. */
+.timeline-event[data-state='pending'] {
+  opacity: 0.5;
+}
+
+.timeline-event[data-state='pending'] .timeline-dot {
+  border-color: var(--ink-dim);
+}
+
+.timeline-event[data-state='done'] .timeline-dot {
+  border-color: #3ddc84;
+  background: #3ddc84;
+}
+
+.timeline-event[data-state='active'] .timeline-dot {
+  border-color: var(--squid-accent);
+  background: var(--squid-accent);
+  animation: timeline-pulse 1.4s ease-in-out infinite;
+}
+
+.timeline-event[data-state='active'] .timeline-label {
+  color: var(--squid-accent);
+}
+
+.timeline-event[data-state='error'] .timeline-dot {
+  border-color: #ff5c6c;
+  background: #ff5c6c;
+}
+
+.timeline-event[data-state='error'] .timeline-label {
+  color: #ff5c6c;
+}
+
+@keyframes timeline-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(41, 211, 194, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(41, 211, 194, 0);
+  }
+}
+
+/* Graceful guard note for invalid specs. */
+.timeline-invalid {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+  padding: 0.2rem 0;
+}

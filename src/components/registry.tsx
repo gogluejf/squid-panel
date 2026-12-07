@@ -13,6 +13,7 @@ import { Progress } from './Progress';
 import { Status } from './Status';
 import { StatsCards } from './StatsCards';
 import { Timer } from './Timer';
+import { Timeline } from './Timeline';
 
 /** Props every renderer may receive (the spec object minus its `type`).
  *  Each concrete component defines its own narrow props interface; the
@@ -29,6 +30,7 @@ export const registry: Record<string, ComponentType<any>> = {
   progress: Progress,
   status: Status,
   stats: StatsCards,
+  timeline: Timeline,
   timer: Timer,
 };
 
