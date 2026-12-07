@@ -5,6 +5,7 @@
 import type { ComponentType } from 'react';
 import { Chart } from './Chart';
 import { Code } from './Code';
+import { Flow } from './Flow';
 import { Media } from './Media';
 import { Progress } from './Progress';
 import { Status } from './Status';
@@ -17,6 +18,7 @@ export type SpecProps = Record<string, unknown>;
 export const registry: Record<string, ComponentType<any>> = {
   chart: Chart,
   code: Code,
+  flow: Flow,
   media: Media,
   progress: Progress,
   status: Status,

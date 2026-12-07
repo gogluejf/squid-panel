@@ -540,3 +540,134 @@ body {
   font-style: italic;
   padding: 0.25rem 0;
 }
+
+/* ---- Flow component ---- */
+.flow {
+  background: rgba(6, 18, 31, 0.55);
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 8px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.flow-svg {
+  width: 100%;
+  max-height: 320px;
+  display: block;
+  color: var(--squid-accent);
+}
+
+/* Nodes: default (pending) is dimmed; states restyle via data-state. */
+.flow-node-box {
+  fill: var(--ocean-mid);
+  stroke: var(--ink-dim);
+  stroke-width: 1.5;
+  transition: stroke 250ms ease, fill 250ms ease;
+}
+
+.flow-node-label {
+  fill: var(--ink);
+  font-size: 11px;
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+}
+
+.flow-node[data-state='pending'] {
+  opacity: 0.45;
+}
+
+.flow-node[data-state='active'] .flow-node-box {
+  stroke: var(--squid-accent);
+  fill: rgba(41, 211, 194, 0.12);
+  filter: drop-shadow(0 0 4px rgba(41, 211, 194, 0.5));
+  animation: flow-pulse 1.4s ease-in-out infinite;
+}
+
+.flow-node[data-state='done'] .flow-node-box {
+  stroke: #3ddc84;
+}
+
+.flow-node[data-state='error'] .flow-node-box {
+  stroke: #ff5c6c;
+  fill: rgba(255, 92, 108, 0.1);
+}
+
+/* Check / error badges pinned to the node's top-right corner. */
+.flow-node-check circle,
+.flow-node-error circle {
+  fill: var(--ocean-deep);
+  stroke-width: 1.5;
+}
+
+.flow-node-check circle {
+  stroke: #3ddc84;
+}
+
+.flow-node-check text {
+  fill: #3ddc84;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.flow-node-error circle {
+  stroke: #ff5c6c;
+}
+
+.flow-node-error text {
+  fill: #ff5c6c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Edges: draw themselves in via dasharray/dashoffset. pathLength=1 in the
+   component means dash values are fractions of the path, not real units.
+   Stagger with nth-child so a graph draws left-to-right-ish. */
+.flow-edge {
+  fill: none;
+  stroke: var(--squid-accent-dim);
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: flow-draw 900ms ease-out forwards;
+}
+
+.flow-edge:nth-child(3n) {
+  animation-delay: 150ms;
+}
+
+.flow-edge:nth-child(3n + 1) {
+  animation-delay: 300ms;
+}
+
+@keyframes flow-pulse {
+  0%,
+  100% {
+    stroke-opacity: 1;
+    filter: drop-shadow(0 0 2px rgba(41, 211, 194, 0.35));
+  }
+  50% {
+    stroke-opacity: 0.55;
+    filter: drop-shadow(0 0 8px rgba(41, 211, 194, 0.8));
+  }
+}
+
+@keyframes flow-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.flow-empty {
+  color: var(--ink-dim);
+  font-style: italic;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.25rem;
+}
+
+.flow-invalid {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+  padding: 0.25rem 0;
+}
