@@ -1,0 +1,71 @@
+/* Squid-OS Visual Pane — dark ocean theme */
+
+:root {
+  --ocean-deep: #06121f;
+  --ocean-mid: #0b2036;
+  --squid-accent: #29d3c2;
+  --squid-accent-dim: #1a8f85;
+  --ink: #d7e6f2;
+  --ink-dim: #7d93a6;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: linear-gradient(160deg, var(--ocean-deep) 0%, var(--ocean-mid) 100%);
+  color: var(--ink);
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  overflow: hidden;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* Header: brand bar with logo */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+  background: rgba(6, 18, 31, 0.85);
+  border-bottom: 1px solid var(--squid-accent-dim);
+}
+
+.brand img {
+  height: 40px;
+  width: auto;
+}
+
+.brand-name {
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--squid-accent);
+}
+
+/* Main visual zone: takes all remaining space */
+.visual-zone {
+  flex: 1;
+  overflow: auto;
+  padding: 1rem;
+}
+
+/* Bottom nav space: reserved, empty for now */
+.nav-space {
+  min-height: 56px;
+  background: rgba(6, 18, 31, 0.85);
+  border-top: 1px solid var(--squid-accent-dim);
+}
