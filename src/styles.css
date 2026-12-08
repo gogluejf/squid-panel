@@ -156,9 +156,11 @@ body {
   pointer-events: none;
 }
 
-.nav-fab:hover {
-  transform: scale(1.06);
-  border-color: #f08912;
+@media (hover: hover) {
+  .nav-fab:hover {
+    transform: scale(1.06);
+    border-color: #f08912;
+  }
 }
 
 /* Recording state — pulsing orange ring, same as the presentations companion */
@@ -193,9 +195,14 @@ body {
   pointer-events: none;
 }
 
-.nav-fab.mic:hover {
-  border-color: #6aeaea;
-  box-shadow: 0 0 0 6px rgba(56, 214, 214, 0.2), 0 0 20px rgba(56, 214, 214, 0.35);
+/* Hover ring: MOUSE ONLY. On touch devices :hover sticks after a tap and
+   leaves a phantom glow on the button forever — exactly the "pulse that
+   never goes away" bug. @media (hover: hover) scopes it to real pointers. */
+@media (hover: hover) {
+  .nav-fab.mic:hover {
+    border-color: #6aeaea;
+    box-shadow: 0 0 0 6px rgba(56, 214, 214, 0.2), 0 0 20px rgba(56, 214, 214, 0.35);
+  }
 }
 
 .nav-fab.mic.recording {
