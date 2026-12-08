@@ -23,7 +23,12 @@ function App() {
   const { connected, specs } = useSpecSocket(
     undefined,
     () => setViewIndex(0),
-    () => buzz([25, 40, 25]), // new spec arrived — same ack buzz as companion
+    () => {
+      // New spec arrived: jump to newest (last) so the user always sees it,
+      // even if they were browsing older history. Then buzz.
+      setViewIndex(0);
+      buzz([25, 40, 25]);
+    },
   );
 
   // ── voice FAB (hold to talk) — mirrors the presentations companion ───────

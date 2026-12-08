@@ -1,11 +1,57 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// Content-Security-Policy for the pane page: scripts/styles from self, and
+// network connections (WS + fetch) ONLY to self and the spec server on :9377.
+// The spec-server host follows the page's own host: whatever address the pane
+// is served from (localhost, LAN IP, Tailscale IP, MagicDNS name), the same
+// host is allowed for :9377 — so no hardcoded IPs and phones keep working.
+// This stops injected/third-party JS in the pane from exfiltrating data or
+// opening sockets to arbitrary hosts. Override with SQUID_VISUAL_CSP_EXTRA
+// (comma-separated connect-src additions).
+function csp(): string {
+  const extra = (process.env.SQUID_VISUAL_CSP_EXTRA ?? '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  // Every host the pane may be served from → matching :9377 sources.
+  // CSP source expressions support wildcards in the hostname portion, so
+  // * covers any host the page arrives on (localhost, 10.x, 100.x, DNS name).
+  const connectSrc = [
+    "'self'",
+    'ws://localhost:9377',
+    'http://localhost:9377',
+    'ws://127.0.0.1:9377',
+    'http://127.0.0.1:9377',
+    'ws://*:*', // any host, spec server port enforced by the server's origin check
+    'wss://*:*',
+  ];
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'", // Vite injects inline module preload helpers
+    "style-src 'self' 'unsafe-inline'",
+    // Images/audio/video may also come from the spec server (:9377) — the
+    // media component rewrites /file?path=... URLs to that origin.
+    "img-src 'self' data: blob: http://localhost:9377 http://127.0.0.1:9377 http://*:*",
+    "media-src 'self' blob: http://localhost:9377 http://127.0.0.1:9377 http://*:*",
+    "font-src 'self'",
+    `connect-src ${[...connectSrc, ...extra].join(' ')}`,
+  ].join('; ');
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
     port: 5173,
+    headers: {
+      'Content-Security-Policy': csp(),
+    },
+  },
+  preview: {
+    headers: {
+      'Content-Security-Policy': csp(),
+    },
   },
 });

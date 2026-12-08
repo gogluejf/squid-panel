@@ -14,6 +14,50 @@ import { homedir } from 'node:os';
 
 const PORT = Number(process.env.PORT ?? 9377);
 
+// ── WS origin allowlist ──────────────────────────────────────────────────────
+// WebSocket has no CORS: any webpage could connect to ws://localhost:9377 and
+// read/write specs. The server must police itself. Allowed origins:
+//   - loopback pane UI (localhost/127.0.0.1 on any port)
+//   - LAN + Tailscale addresses the pane is served from (host-based)
+// Override/extend with SQUID_VISUAL_ORIGINS (comma-separated origin list).
+function buildAllowedOrigins(): Set<string> {
+  const origins = new Set<string>([
+    'http://localhost', 'http://127.0.0.1',
+  ]);
+  const extra = process.env.SQUID_VISUAL_ORIGINS;
+  if (extra) {
+    for (const o of extra.split(',')) {
+      const trimmed = o.trim();
+      if (trimmed) origins.add(trimmed);
+    }
+  }
+  // Any http origin from a private/tailnet address is acceptable (the pane
+  // is only reachable there anyway): 10.x, 192.168.x, 172.16-31.x, 100.64-127.x
+  const privateHost = (host: string) =>
+    /^localhost$|^127\.0\.0\.1$/.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host);
+  return new Proxy(origins, {
+    get(target, prop) {
+      if (prop === 'has' && typeof target.has === 'function') {
+        return (value: string) => {
+          if (target.has(value)) return true;
+          try {
+            return privateHost(new URL(value).hostname);
+          } catch {
+            return false;
+          }
+        };
+      }
+      return Reflect.get(target, prop);
+    },
+  }) as Set<string>;
+}
+
+const ALLOWED_ORIGINS = buildAllowedOrigins();
+
 // ── voice gateway bridge ─────────────────────────────────────────────────────
 // Shell out to the squid-voice-gw CLI (PATH first, then ~/.local/bin). The
 // pane never speaks HTTP to the gateway directly.
@@ -197,7 +241,22 @@ const server = createServer((req, res) => {
   res.end('not found');
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ noServer: true });
+
+// Reject WS upgrades from unexpected origins (see ALLOWED_ORIGINS). Requests
+// with no Origin header (CLI tools, native clients) are allowed.
+server.on('upgrade', (req, socket, head) => {
+  const origin = req.headers.origin;
+  if (origin && !ALLOWED_ORIGINS.has(origin)) {
+    console.warn('[server] rejected WS upgrade from origin %s', origin);
+    socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, ws => {
+    wss.emit('connection', ws, req);
+  });
+});
 
 // Ring buffer of recent specs (last 100) so late-joining clients (phone,
 // second pane) sync to the same state instead of diverging per-device.
