@@ -35,6 +35,17 @@ export function useSpecSocket(
   useEffect(() => {
     disposed.current = false;
 
+    // Firefox kills WebSockets opened while the document is still loading
+    // ("interrupted while the page was loading"); Chrome tolerates it. Wait
+    // for load (or immediately if already loaded) before connecting.
+    const startWhenLoaded = (fn: () => void) => {
+      if (document.readyState === 'complete') {
+        fn();
+      } else {
+        window.addEventListener('load', fn, { once: true });
+      }
+    };
+
     const connect = () => {
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
@@ -87,7 +98,7 @@ export function useSpecSocket(
       };
     };
 
-    connect();
+    startWhenLoaded(connect);
 
     return () => {
       disposed.current = true;

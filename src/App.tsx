@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useSpecSocket } from './useSpecSocket';
 import { SpecRenderer } from './components/SpecRenderer';
 
-const GW = `http://${window.location.hostname}:9377`;
+// Voice gateway — the pane talks to it DIRECTLY over its WebSocket control
+// channel (no spec-server middleman, no CLI bridge). Port 8820, same host
+// the pane is served from (localhost / LAN / Tailscale).
+const VOICE_WS = `ws://${window.location.hostname}:8820/ws`;
 
 // Vibration feedback — same helper as the presentations companion: warn once
 // if unavailable, never throw.
@@ -31,14 +34,60 @@ function App() {
     },
   );
 
-  // ── voice FAB (hold to talk) — mirrors the presentations companion ───────
+  // ── voice FAB (hold to talk) — direct WebSocket to the voice gateway ─────
   const [recording, setRecording] = useState(false);
   const holdingRef = useRef(false);
+  const voiceWsRef = useRef<WebSocket | null>(null);
 
-  async function voiceCmd(action: 'start' | 'stop') {
-    try {
-      await fetch(`${GW}/voice/${action}`, { method: 'POST' });
-    } catch { /* pane stays usable even if the gateway is down */ }
+  function voiceSend(cmd: Record<string, unknown>) {
+    const ws = voiceWsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(cmd));
+    }
+  }
+
+  // Open (or reuse) the gateway control socket. Lazily connected on first
+  // use; reconnects with backoff if it drops. Firefox interrupts WebSockets
+  // opened while the document is still loading, so defer the first connect
+  // until the page has finished loading.
+  function ensureVoiceSocket(): WebSocket | null {
+    if (voiceWsRef.current
+        && (voiceWsRef.current.readyState === WebSocket.OPEN
+            || voiceWsRef.current.readyState === WebSocket.CONNECTING)) {
+      return voiceWsRef.current;
+    }
+    const open = () => {
+      if (voiceWsRef.current
+          && (voiceWsRef.current.readyState === WebSocket.OPEN
+              || voiceWsRef.current.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      try {
+        const ws = new WebSocket(VOICE_WS);
+        ws.onopen = () => { voiceWsRef.current = ws; };
+        ws.onclose = () => {
+          if (voiceWsRef.current === ws) voiceWsRef.current = null;
+          // Reconnect after a short delay so a later hold still works.
+          window.setTimeout(() => { if (!voiceWsRef.current) ensureVoiceSocket(); }, 2000);
+        };
+        ws.onerror = () => { /* onclose follows */ };
+        voiceWsRef.current = ws;
+      } catch { /* gateway unreachable; retry on next hold */ }
+    };
+    if (document.readyState === 'complete') {
+      open();
+    } else {
+      window.addEventListener('load', open, { once: true });
+    }
+    return voiceWsRef.current;
+  }
+
+  function voiceCmd(action: 'start' | 'stop') {
+    const ws = ensureVoiceSocket();
+    if (!ws) return;
+    const send = () => voiceSend({ cmd: action });
+    if (ws.readyState === WebSocket.OPEN) send();
+    else ws.addEventListener('open', send, { once: true });
   }
 
   function voiceDown(e: React.SyntheticEvent) {
@@ -58,19 +107,34 @@ function App() {
   }
 
   // Keep the visual honest: if the gateway says we're recording (e.g. started
-  // from elsewhere or after a page reload mid-capture), reflect it. Matches
-  // the companion: recording OR starting, OR while our own hold is active.
+  // from elsewhere or after a page reload mid-capture), reflect it. Polls
+  // {"cmd":"status"} over the same control socket.
   useEffect(() => {
-    const id = window.setInterval(async () => {
-      try {
-        const r = await fetch(`${GW}/voice/status`);
-        const d = await r.json();
-        const rec = d.state === 'recording' || d.state === 'starting';
-        setRecording(rec || holdingRef.current);
-      } catch { /* server down; keep current state */ }
-    }, 800);
+    const id = window.setInterval(() => {
+      const ws = ensureVoiceSocket();
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        voiceSend({ cmd: 'status' });
+      }
+    }, 1500);
     return () => window.clearInterval(id);
   }, []);
+
+  // Receive status replies and mirror the recording state.
+  useEffect(() => {
+    const ws = voiceWsRef.current;
+    if (!ws) return;
+    const onMsg = (ev: MessageEvent) => {
+      try {
+        const d = JSON.parse(ev.data);
+        if (d.cmd === 'status') {
+          const rec = d.state === 'recording' || d.state === 'starting';
+          setRecording(rec || holdingRef.current);
+        }
+      } catch { /* ignore non-JSON */ }
+    };
+    ws.addEventListener('message', onMsg);
+    return () => ws.removeEventListener('message', onMsg);
+  });
 
   // Release anywhere (window mouseup / touchcancel) ends the capture.
   useEffect(() => {
