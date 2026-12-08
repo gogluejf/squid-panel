@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { preservePaneOnReconnect } from './scripts/vite-reconnect';
 
 // Content-Security-Policy for the pane page: scripts/styles from self, and
 // network connections (WS + fetch) ONLY to self and the spec server on :9377.
@@ -41,7 +42,7 @@ function csp(): string {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), preservePaneOnReconnect()],
   server: {
     host: true,
     port: 5173,
