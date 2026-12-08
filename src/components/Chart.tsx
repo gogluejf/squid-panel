@@ -189,19 +189,41 @@ function Bars({ data, min, max, labels }: SeriesProps) {
           const top = Math.min(y, baseline);
           const height = Math.max(Math.abs(baseline - y), 2); // never invisible
           const x = i * (barW + gap);
+          // Value label above each bar: compact (14.5k not 14540) so wide
+          // bars stay readable. Skipped when bars are too narrow.
+          const showValue = barW >= 18;
+          const valueText = showValue
+            ? (Math.abs(v) >= 1000
+                ? `${(v / 1000).toFixed(1)}k`
+                : `${Math.round(v * 10) / 10}`)
+            : null;
           return (
-            <rect
-              key={i}
-              className="chart-bar"
-              x={x.toFixed(2)}
-              y={top.toFixed(2)}
-              width={Math.max(barW, 0.5).toFixed(2)}
-              height={height.toFixed(2)}
-              rx={1.5}
-              fill="currentColor"
-            >
-              {labels?.[i] != null ? <title>{labels[i]}</title> : null}
-            </rect>
+            <g key={i}>
+              <rect
+                className="chart-bar"
+                x={x.toFixed(2)}
+                y={top.toFixed(2)}
+                width={Math.max(barW, 0.5).toFixed(2)}
+                height={height.toFixed(2)}
+                rx={1.5}
+                fill="currentColor"
+              >
+                {labels?.[i] != null ? <title>{labels[i]}</title> : null}
+              </rect>
+              {valueText != null ? (
+                <text
+                  className="chart-value"
+                  x={(x + barW / 2).toFixed(2)}
+                  y={Math.max(top - 2, 7).toFixed(2)}
+                  textAnchor="middle"
+                  fill="currentColor"
+                  fontSize={7}
+                  style={{ paintOrder: 'stroke', stroke: 'var(--bg, #1a1018)', strokeWidth: 2 }}
+                >
+                  {valueText}
+                </text>
+              ) : null}
+            </g>
           );
         })}
       </svg>
