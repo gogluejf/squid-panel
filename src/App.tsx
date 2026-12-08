@@ -196,6 +196,11 @@ function App() {
   //   - clicking it is the gesture that unlocks the AudioContext
   //   - when off, incoming PCM is dropped instead of silently piling up
   const [audioEnabled, setAudioEnabled] = useState(false);
+  // Mirror the toggle into a ref: the WebSocket message listener captures
+  // ttsFlushPcm in a closure created once, so reading `audioEnabled` state
+  // there would always see the value from mount time (false). The ref is
+  // read live, so toggling the button actually takes effect.
+  const audioEnabledRef = useRef(audioEnabled);
 
   function ttsEnsureContext(sampleRate: number): AudioContext {
     if (!ttsCtxRef.current || ttsCtxRef.current.state === 'closed') {
@@ -207,15 +212,18 @@ function App() {
 
   function ttsFlushPcm() {
     // Audio off → drop chunks (user muted the pane).
-    if (!audioEnabled) {
+    if (!audioEnabledRef.current) {
+      console.log('pane: audio disabled, dropping PCM');
       ttsPcmRef.current = [];
       return;
     }
     const ctx = ttsEnsureContext(ttsSampleRateRef.current);
+    console.log('pane: flushing PCM, ctx.state =', ctx.state);
     // Mobile browsers suspend AudioContext until a user gesture; resume is
     // async, so retry on every flush and log failures instead of swallowing.
     if (ctx.state === 'suspended') {
       ctx.resume().then(() => {
+        console.log('pane: resumed, state =', ctx.state);
         if (ctx.state !== 'running') {
           console.warn('pane: audio context still suspended after resume');
         }
@@ -348,9 +356,20 @@ function App() {
   // then on the pane plays TTS. Tapping it off mutes incoming audio.
   function toggleAudio() {
     const next = !audioEnabled;
+    audioEnabledRef.current = next;
     if (next) {
       // Unlock/warm the context inside the gesture so the browser allows it.
-      ttsEnsureContext(ttsSampleRateRef.current);
+      const ctx = ttsEnsureContext(ttsSampleRateRef.current);
+      // Resume immediately inside the gesture — this is what un-mutes audio.
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          console.log('pane: audio context resumed, state =', ctx.state);
+        }).catch((e) => {
+          console.warn('pane: audio resume failed', e);
+        });
+      } else {
+        console.log('pane: audio context already', ctx.state);
+      }
     } else {
       // Stop any pending playback and clear queued audio when muting.
       ttsQueueRef.current = [];
