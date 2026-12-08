@@ -100,8 +100,37 @@ export function useSpecSocket(
 
     startWhenLoaded(connect);
 
+    // Mobile/app-switch recovery: when the page becomes visible again (user
+    // returns to the tab/app), check if the socket is still alive. If it's
+    // dead or zombie (CONNECTING that never opened), force a reconnect.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const ws = wsRef.current;
+      if (!ws || ws.readyState === WebSocket.CLOSED) {
+        // Socket is dead — clear any pending retry and reconnect now.
+        if (retryTimer.current !== null) {
+          window.clearTimeout(retryTimer.current);
+          retryTimer.current = null;
+        }
+        setConnected(false);
+        connect();
+      }
+      // If CONNECTING for too long (zombie from suspend), the browser will
+      // eventually fire onclose → retry. But if it's been stuck, force it.
+      if (ws && ws.readyState === WebSocket.CONNECTING) {
+        // Give it a moment — if still connecting after 3s, force reconnect.
+        window.setTimeout(() => {
+          if (wsRef.current === ws && ws.readyState === WebSocket.CONNECTING) {
+            ws.close(); // triggers onclose → retry
+          }
+        }, 3000);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
       disposed.current = true;
+      document.removeEventListener('visibilitychange', onVisible);
       if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
       wsRef.current?.close();
     };

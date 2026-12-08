@@ -814,74 +814,6 @@ body {
   padding: 0.25rem 0;
 }
 
-/* ---- Timer component ---- */
-.timer {
-  background: rgba(6, 18, 31, 0.55);
-  border: 1px solid var(--squid-accent-dim);
-  border-radius: 8px;
-  padding: 1.25rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.timer-label {
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--ink-dim);
-}
-
-/* Mono font keeps digits tabular so the display doesn't jitter as it ticks. */
-.timer-display {
-  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-variant-numeric: tabular-nums;
-  font-size: 2.5rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  color: var(--squid-accent);
-  line-height: 1.1;
-}
-
-.timer-track {
-  height: 0.4rem;
-  border-radius: 999px;
-  background: rgba(26, 143, 133, 0.25);
-  overflow: hidden;
-}
-
-.timer-bar {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--squid-accent);
-  /* Smooth shrink as the countdown ticks down. */
-  transition: width 900ms linear;
-}
-
-/* Elapsed mode has no total to measure — indeterminate pulsing sweep. */
-.timer-bar-indeterminate {
-  height: 100%;
-  width: 40%;
-  border-radius: 999px;
-  background: var(--squid-accent);
-  animation: timer-sweep 1.6s ease-in-out infinite;
-}
-
-@keyframes timer-sweep {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(350%);
-  }
-}
-
-.timer-invalid {
-  color: var(--ink-dim);
-  font-size: 0.85rem;
-  font-style: italic;
-}
-
 /* ---- Custom component ---- */
 /* Escape-hatch container: dark theme, max-width constrained, injected
    SVG/HTML content sizes naturally inside it. */
@@ -1007,11 +939,6 @@ body {
   background: linear-gradient(90deg, rgba(255, 93, 93, 0.16), rgba(6, 18, 31, 0.92) 60%);
 }
 
-/* Fade out when the ttl expires (data-leaving flips in JS), then unmount. */
-.notification[data-leaving='true'] {
-  animation: notification-fade-out 350ms ease-in both;
-}
-
 @keyframes notification-fade-in {
   from {
     opacity: 0;
@@ -1020,16 +947,6 @@ body {
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes notification-fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-8px);
   }
 }
 

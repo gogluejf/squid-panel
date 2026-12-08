@@ -14,7 +14,6 @@ import { Notification } from './Notification';
 import { Progress } from './Progress';
 import { Status } from './Status';
 import { StatsCards } from './StatsCards';
-import { Timer } from './Timer';
 import { Timeline } from './Timeline';
 
 /** Props every renderer may receive (the spec object minus its `type`).
@@ -35,7 +34,6 @@ export const registry: Record<string, ComponentType<any>> = {
   status: Status,
   stats: StatsCards,
   timeline: Timeline,
-  timer: Timer,
 };
 
 export function resolveRenderer(type: unknown): ComponentType<any> | null {
