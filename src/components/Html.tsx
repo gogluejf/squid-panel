@@ -1,7 +1,7 @@
 // Html — renders an HTML document/snippet inside a sandboxed iframe so the
 // content's own CSS renders intact (no style leakage either way). The
-// iframe sandbox has NO allow-scripts, so embedded JS cannot execute —
-// full-document HTML is safe to pass through unsanitized into srcDoc.
+// iframe sandbox allows scripts (interactive pages work) but the frame is
+// origin-isolated: no access to the pane's DOM, cookies, or storage.
 
 export interface HtmlProps {
   html: string;
@@ -20,15 +20,15 @@ export function Html({ html }: HtmlProps) {
     return <InvalidNote reason="invalid spec: `html` must be a non-empty string" />;
   }
 
-  // srcDoc iframes have no base URL, so clicking an href="#section" link
-  // attempts a navigation the sandbox blocks — blanking the page. Inject a
-  // capture-phase handler that turns in-page anchor clicks into smooth
-  // scrolls. The page's own hamburger handler must keep working, so we
-  // never stopPropagation — only preventDefault on anchor clicks.
-  const anchorFix = `<script>document.addEventListener('click',function(e){var t=e.target;var a=t&&t.closest?t.closest('a[href^="#"]'):null;if(!a)return;e.preventDefault();var id=decodeURIComponent(a.getAttribute('href').slice(1));var el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},true);<\/script>`;
-  const srcDoc = html.includes('</body>')
-    ? html.replace('</body>', `${anchorFix}</body>`)
-    : `${html}${anchorFix}`;
+  // srcDoc iframes have no base URL: href="#section" links resolve against
+  // about:blank, so clicking one navigates the frame to about:blank#section
+  // and blanks the page. Fix: give the document a resolvable base URL so
+  // anchors stay in-document. No script injection — the page's own JS
+  // (hamburger toggle etc.) runs untouched.
+  const baseFix = '<base href="about:srcdoc">';
+  const srcDoc = /<head[^>]*>/i.test(html)
+    ? html.replace(/<head[^>]*>/i, (m) => `${m}${baseFix}`)
+    : `${baseFix}${html}`;
 
   return (
     <section className="custom">
