@@ -3,13 +3,14 @@
 // Unknown/invalid types render a fallback card (general rule from
 // milestone 2: unknown spec types show a fallback card).
 
+import { memo } from 'react';
 import { resolveRenderer } from './registry';
 
 export interface SpecRendererProps {
   spec: unknown;
 }
 
-export function SpecRenderer({ spec }: SpecRendererProps) {
+export const SpecRenderer = memo(function SpecRenderer({ spec }: SpecRendererProps) {
   // Non-object specs (null, arrays, primitives, parse errors) → fallback.
   if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) {
     return <FallbackCard spec={spec} reason="Spec is not a JSON object." />;
@@ -33,7 +34,7 @@ export function SpecRenderer({ spec }: SpecRendererProps) {
   }
 
   return <Renderer {...props} />;
-}
+});
 
 interface FallbackCardProps {
   spec: unknown;

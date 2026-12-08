@@ -129,7 +129,7 @@ const server = createServer((req, res) => {
     // Clear the history ring buffer and notify all clients to clear their
     // local spec lists. Control message, not a renderable spec.
     history.length = 0;
-    broadcast(JSON.stringify({ flush: true }));
+    sendToClients(JSON.stringify({ flush: true }));
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true, clients: clientCount() }));
     return;
@@ -196,6 +196,10 @@ const history: string[] = [];
 function recordAndBroadcast(payload: string): void {
   history.push(payload);
   if (history.length > HISTORY_MAX) history.shift();
+  sendToClients(payload);
+}
+
+function sendToClients(payload: string): void {
   wss.clients.forEach(client => {
     if (client.readyState === WebSocket.OPEN) {
       client.send(payload);
@@ -220,9 +224,12 @@ wss.on('connection', ws => {
 
   // Sync late-joiners: send the full history (oldest → newest) so every
   // client has the same buffer regardless of when it connected.
+  ws.send(JSON.stringify({ replay: 'begin' }));
   for (const payload of history) {
     if (ws.readyState === WebSocket.OPEN) ws.send(payload);
   }
+
+  ws.send(JSON.stringify({ replay: 'end' }));
 
   ws.on('message', data => {
     // Clients echoing raw JSON specs over the socket are broadcast too.

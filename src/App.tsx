@@ -22,17 +22,26 @@ function buzz(pattern: number | number[]) {
 }
 
 function App() {
-  const [viewIndex, setViewIndex] = useState(0);
+  // Navigation lives only in React memory. Refresh starts at newest;
+  // replacing the WebSocket does not replace this state.
+  const [selected, select] = useState<{ raw: string; occurrence: number } | null>(null);
   const { connected, specs } = useSpecSocket(
     undefined,
-    () => setViewIndex(0),
-    () => {
-      // New spec arrived: jump to newest (last) so the user always sees it,
-      // even if they were browsing older history. Then buzz.
-      setViewIndex(0);
-      buzz([25, 40, 25]);
-    },
+    () => select(null),
+    () => { select(null); buzz([25, 40, 25]); },
   );
+  const total = specs.length;
+  let occurrence = 0;
+  const idx = selected === null ? 0 : Math.max(0, specs.findIndex(s =>
+    s.raw === selected.raw && occurrence++ === selected.occurrence));
+  const current = specs[idx];
+  function goTo(i: number) {
+    const index = Math.max(0, Math.min(i, total - 1));
+    const raw = specs[index]?.raw;
+    select(raw === undefined ? null : { raw, occurrence: specs.slice(0, index).filter(s => s.raw === raw).length });
+  }
+  const canPrev = idx < total - 1;
+  const canNext = idx > 0;
 
   // ── voice FAB (hold to talk) — direct WebSocket to the voice gateway ─────
   const [recording, setRecording] = useState(false);
@@ -146,14 +155,6 @@ function App() {
     };
   }, []);
 
-  // specs[0] is newest. viewIndex 0 = newest, viewIndex N = Nth older.
-  // "prev" (◀) = go back in time = older = index+1
-  // "next" (▶) = go forward in time = newer = index-1
-  const current = specs[viewIndex];
-  const total = specs.length;
-  const canPrev = viewIndex < total - 1;  // can go older?
-  const canNext = viewIndex > 0;          // can go newer?
-
   return (
     <div className="pane">
       <header className="brand">
@@ -165,7 +166,7 @@ function App() {
       <main className="visual-zone">
         {total > 1 && (
           <div className="spec-counter">
-            {total - viewIndex}/{total}
+            {total - idx}/{total}
             {(current?.spec as any)?.label && <span className="spec-label"> — {(current.spec as any).label}</span>}
           </div>
         )}
@@ -181,7 +182,7 @@ function App() {
           type="button"
           aria-label="Older spec"
           disabled={!canPrev}
-          onClick={() => { buzz(15); setViewIndex(i => Math.min(i + 1, total - 1)); }}
+          onClick={() => { buzz(15); goTo(idx + 1); }}
         >
           <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
@@ -195,12 +196,27 @@ function App() {
         >
           <img src="/assets/squid-mark.png" alt="squid" />
         </button>
+        {/* Cyan stub — desktop mic streaming (will drive the gateway's
+            virtual-mic audio path). Control comes with the real stream. */}
+        <button
+          className="nav-fab mic"
+          type="button"
+          aria-label="Desktop mic (coming soon)"
+          title="Desktop mic stream — stub"
+          onClick={() => buzz(10)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0" />
+            <path d="M12 18v3" />
+          </svg>
+        </button>
         <button
           className="step-btn next"
           type="button"
           aria-label="Newer spec"
           disabled={!canNext}
-          onClick={() => { buzz(15); setViewIndex(i => Math.max(i - 1, 0)); }}
+          onClick={() => { buzz(15); goTo(idx - 1); }}
         >
           <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
         </button>
