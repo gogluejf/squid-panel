@@ -189,6 +189,13 @@ function App() {
   const ttsPlayingRef = useRef(false);
   const ttsSampleRateRef = useRef(44100);
   const ttsPcmRef = useRef<Int16Array[]>([]);
+  // ── Audio enabled toggle (2026-12-08) ─────────────────────────────────────
+  // The pane's AudioContext is muted until a user gesture unlocks it (browser
+  // anti-noise rule). This state + the footer button make that explicit:
+  //   - shows 🔇/🔊 so the user can SEE whether audio is armed
+  //   - clicking it is the gesture that unlocks the AudioContext
+  //   - when off, incoming PCM is dropped instead of silently piling up
+  const [audioEnabled, setAudioEnabled] = useState(false);
 
   function ttsEnsureContext(sampleRate: number): AudioContext {
     if (!ttsCtxRef.current || ttsCtxRef.current.state === 'closed') {
@@ -199,8 +206,21 @@ function App() {
   }
 
   function ttsFlushPcm() {
+    // Audio off → drop chunks (user muted the pane).
+    if (!audioEnabled) {
+      ttsPcmRef.current = [];
+      return;
+    }
     const ctx = ttsEnsureContext(ttsSampleRateRef.current);
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    // Mobile browsers suspend AudioContext until a user gesture; resume is
+    // async, so retry on every flush and log failures instead of swallowing.
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        if (ctx.state !== 'running') {
+          console.warn('pane: audio context still suspended after resume');
+        }
+      }).catch((e) => console.warn('pane: audio resume failed', e));
+    }
     // Concatenate queued PCM into one buffer per flush for smooth playback.
     const total = ttsPcmRef.current.reduce((n, a) => n + a.length, 0);
     if (total === 0) return;
@@ -317,7 +337,28 @@ function App() {
     if (micHoldingRef.current) return;
     micHoldingRef.current = true;
     buzz(20);
+    // User gesture: unlock/warm the TTS AudioContext so mobile browsers
+    // allow playback later without a fresh gesture.
+    ttsEnsureContext(ttsSampleRateRef.current);
     startMicCapture();
+  }
+
+  // ── Audio toggle (footer button) ──────────────────────────────────────────
+  // Clicking this is the user gesture that unlocks the AudioContext; from
+  // then on the pane plays TTS. Tapping it off mutes incoming audio.
+  function toggleAudio() {
+    const next = !audioEnabled;
+    if (next) {
+      // Unlock/warm the context inside the gesture so the browser allows it.
+      ttsEnsureContext(ttsSampleRateRef.current);
+    } else {
+      // Stop any pending playback and clear queued audio when muting.
+      ttsQueueRef.current = [];
+      ttsPlayingRef.current = false;
+      ttsPcmRef.current = [];
+    }
+    setAudioEnabled(next);
+    buzz(next ? [15, 30, 15] : 15);
   }
   function micUp() {
     // Always cancel: even if micDown never fired (touch delay edge case) or
@@ -354,6 +395,28 @@ function App() {
         <span className={`ws-status ${connected ? 'ws-online' : 'ws-offline'}`}>
           {connected ? '● ws' : '○ ws'}
         </span>
+        {/* Audio toggle in the header — shows whether TTS audio is armed, and
+            clicking it is the gesture that unlocks the AudioContext. */}
+        <button
+          className={`audio-toggle${audioEnabled ? ' on' : ''}`}
+          type="button"
+          aria-label={audioEnabled ? 'Mute pane audio' : 'Enable pane audio'}
+          title={audioEnabled ? 'Audio on — tap to mute' : 'Audio off — tap to enable'}
+          onClick={toggleAudio}
+        >
+          {audioEnabled ? (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/>
+              <path d="M15.5 8.5a5 5 0 010 7" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round"/>
+              <path d="M18.5 5.5a9 9 0 010 13" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round"/>
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/>
+              <path d="M23 9l-6 6M17 9l6 6" stroke="currentColor" fill="none" strokeWidth="2.2" strokeLinecap="round"/>
+            </svg>
+          )}
+        </button>
       </header>
       <main className="visual-zone">
         {total > 1 && (
