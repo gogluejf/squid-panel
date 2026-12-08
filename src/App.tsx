@@ -73,6 +73,7 @@ function App() {
       }
       try {
         const ws = new WebSocket(VOICE_WS);
+        ws.binaryType = 'arraybuffer'; // TTS PCM arrives as binary frames
         ws.onopen = () => { voiceWsRef.current = ws; };
         ws.onclose = () => {
           if (voiceWsRef.current === ws) voiceWsRef.current = null;
@@ -134,10 +135,22 @@ function App() {
     if (!ws) return;
     const onMsg = (ev: MessageEvent) => {
       try {
+        if (typeof ev.data !== 'string') {
+          // Binary frame = TTS PCM chunk (s16le mono).
+          ttsPcmRef.current.push(new Int16Array(ev.data));
+          ttsFlushPcm();
+          return;
+        }
         const d = JSON.parse(ev.data);
         if (d.cmd === 'status') {
           const rec = d.state === 'recording' || d.state === 'starting';
           setRecording(rec || holdingRef.current);
+        }
+        if (d.cmd === 'tts_format') {
+          ttsSampleRateRef.current = d.sample_rate || 44100;
+        }
+        if (d.cmd === 'tts_error') {
+          showMicResult(null, `Voice output failed: ${d.error}`);
         }
         if (d.cmd === 'stream_result') {
           // Sponge's pipeline delivered a streamed transcript. Surface it on
@@ -159,6 +172,53 @@ function App() {
       window.removeEventListener('touchcancel', voiceUp);
     };
   }, []);
+
+  // ── TTS playback — gateway tees PCM down the open socket ──────────────────
+  // The gateway streams raw s16le PCM chunks (binary frames) after a
+  // {"cmd":"speak"}; we queue them into an AudioContext and play continuously.
+  // The browser may prompt for audio permission on first playback.
+  const ttsCtxRef = useRef<AudioContext | null>(null);
+  const ttsQueueRef = useRef<AudioBuffer[]>([]);
+  const ttsPlayingRef = useRef(false);
+  const ttsSampleRateRef = useRef(44100);
+  const ttsPcmRef = useRef<Int16Array[]>([]);
+
+  function ttsEnsureContext(sampleRate: number): AudioContext {
+    if (!ttsCtxRef.current || ttsCtxRef.current.state === 'closed') {
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+      ttsCtxRef.current = new Ctx({ sampleRate });
+    }
+    return ttsCtxRef.current;
+  }
+
+  function ttsFlushPcm() {
+    const ctx = ttsEnsureContext(ttsSampleRateRef.current);
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    // Concatenate queued PCM into one buffer per flush for smooth playback.
+    const total = ttsPcmRef.current.reduce((n, a) => n + a.length, 0);
+    if (total === 0) return;
+    const merged = new Int16Array(total);
+    let off = 0;
+    for (const a of ttsPcmRef.current) { merged.set(a, off); off += a.length; }
+    ttsPcmRef.current = [];
+    const buf = ctx.createBuffer(1, merged.length, ttsSampleRateRef.current);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < merged.length; i++) ch[i] = merged[i] / 0x8000;
+    ttsQueueRef.current.push(buf);
+    if (!ttsPlayingRef.current) {
+      ttsPlayingRef.current = true;
+      const playNext = () => {
+        const next = ttsQueueRef.current.shift();
+        if (!next) { ttsPlayingRef.current = false; return; }
+        const src = ctx.createBufferSource();
+        src.buffer = next;
+        src.connect(ctx.destination);
+        src.onended = playNext;
+        src.start();
+      };
+      playNext();
+    }
+  }
 
   // ── mic stream (PRESS AND HOLD to capture) — desktop mic → binary PCM ─────
   // Same gateway socket as the voice FAB. Press = stream_start + capture
@@ -203,6 +263,13 @@ function App() {
       navigator.mediaDevices.getUserMedia({ audio: {
         channelCount: 1, echoCancellation: true, noiseSuppression: true,
       } }).then(stream => {
+        // Race guard: if the user already released before getUserMedia
+        // resolved, tear the stream down immediately instead of starting
+        // capture (this left the button stuck in the recording pulse).
+        if (!micHoldingRef.current) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
         micStreamRef.current = stream;
         const Ctx = window.AudioContext
           || (window as any).webkitAudioContext;
@@ -246,8 +313,14 @@ function App() {
     startMicCapture();
   }
   function micUp() {
-    if (!micHoldingRef.current) return;
+    // Always cancel: even if micDown never fired (touch delay edge case) or
+    // getUserMedia is still pending, the release must end everything.
+    const wasHolding = micHoldingRef.current;
     micHoldingRef.current = false;
+    if (!wasHolding && !streaming && !micStreamRef.current) {
+      // Nothing was ever started and nothing pending — pure no-op, no buzz.
+      return;
+    }
     buzz([20, 40, 20]);
     voiceSend({ cmd: 'stream_stop' });
     stopMicStream();
@@ -318,6 +391,8 @@ function App() {
           onMouseDown={micDown}
           onTouchStart={micDown}
           onTouchEnd={micUp}
+          onPointerUp={micUp}
+          style={{ touchAction: 'none' }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="9" y="3" width="6" height="11" rx="3" />
