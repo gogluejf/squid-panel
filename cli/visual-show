@@ -6,6 +6,7 @@ Usage:
     echo '<json>' | visual-show -
     visual-show --file ~/Downloads/ski-cat.png        # show a media file
     visual-show --file ~/path/to/notes.md --format markdown   # show a text file
+    visual-show --flush                               # clear the pane
 
 Port resolution: --port flag > $SQUID_VISUAL_PORT > 9377.
 Media root on the server: $SQUID_VISUAL_MEDIA (default <repo>/media).
@@ -42,9 +43,13 @@ def parse_args(argv):
     file_arg = None
     fmt = None
     label = None
+    flush = False
     i = 0
     while i < len(args):
-        if args[i] == "--port":
+        if args[i] == "--flush":
+            flush = True
+            i += 1
+        elif args[i] == "--port":
             if i + 1 >= len(args):
                 raise SystemExit("error: --port requires a value")
             port = int(args[i + 1])
@@ -67,7 +72,7 @@ def parse_args(argv):
         else:
             spec_arg = args[i]
             i += 1
-    return port, spec_arg, file_arg, fmt, label
+    return port, spec_arg, file_arg, fmt, label, flush
 
 
 def build_file_spec(path: str, fmt, label=None):
@@ -101,10 +106,28 @@ def build_file_spec(path: str, fmt, label=None):
 
 def main():
     try:
-        port, spec_arg, file_arg, fmt, label = parse_args(sys.argv)
+        port, spec_arg, file_arg, fmt, label, flush = parse_args(sys.argv)
     except ValueError as e:
         print(f"error: invalid --port: {e}", file=sys.stderr)
         return 1
+
+    if flush:
+        url = f"http://localhost:{port}/flush"
+        req = urllib.request.Request(url, data=b"", method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                body = resp.read().decode("utf-8", errors="replace").strip()
+        except urllib.error.URLError as e:
+            print(
+                f"error: could not reach spec server at {url} ({e.reason}). "
+                "Is squid-visual.service running?",
+                file=sys.stderr,
+            )
+            return 1
+        print("✓ Pane flushed")
+        if body:
+            print(f"  server response: {body}")
+        return 0
 
     if file_arg is not None:
         try:
@@ -116,6 +139,7 @@ def main():
         print("Usage: visual-show '<json>'", file=sys.stderr)
         print("       cat spec.json | visual-show -", file=sys.stderr)
         print("       visual-show --file <path> [--format markdown]", file=sys.stderr)
+        print("       visual-show --flush", file=sys.stderr)
         return 1
     else:
         if spec_arg == "-":

@@ -10,21 +10,27 @@ export interface SpecMessage {
  * Connects to the Squid-OS Visual WebSocket server (ws://localhost:9377)
  * and keeps the latest received specs. Reconnects with a short backoff.
  */
-export function useSpecSocket(url = `ws://${window.location.hostname}:9377`): {
+export function useSpecSocket(
+  url?: string,
+  onFlush?: () => void,
+): {
   connected: boolean;
   specs: SpecMessage[];
 } {
+  const wsUrl = url ?? `ws://${window.location.hostname}:9377`;
   const [connected, setConnected] = useState(false);
   const [specs, setSpecs] = useState<SpecMessage[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
   const retryTimer = useRef<number | null>(null);
   const disposed = useRef(false);
+  const onFlushRef = useRef(onFlush);
+  onFlushRef.current = onFlush;
 
   useEffect(() => {
     disposed.current = false;
 
     const connect = () => {
-      const ws = new WebSocket(url);
+      const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -41,6 +47,13 @@ export function useSpecSocket(url = `ws://${window.location.hostname}:9377`): {
           spec = JSON.parse(raw);
         } catch {
           spec = { parseError: true };
+        }
+        // Control message: server flush clears every client's spec list
+        // and resets the history view to newest.
+        if ((spec as { flush?: boolean })?.flush === true) {
+          setSpecs([]);
+          onFlushRef.current?.();
+          return;
         }
         setSpecs(prev =>
           [{ receivedAt: Date.now(), raw, spec }, ...prev].slice(0, 100),
@@ -68,7 +81,7 @@ export function useSpecSocket(url = `ws://${window.location.hostname}:9377`): {
       if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
       wsRef.current?.close();
     };
-  }, [url]);
+  }, [wsUrl]);
 
   return { connected, specs };
 }

@@ -81,6 +81,16 @@ const server = createServer((req, res) => {
     return;
   }
 
+  if (req.method === 'POST' && req.url === '/flush') {
+    // Clear the history ring buffer and notify all clients to clear their
+    // local spec lists. Control message, not a renderable spec.
+    history.length = 0;
+    broadcast(JSON.stringify({ flush: true }));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, clients: clientCount() }));
+    return;
+  }
+
   if (req.method === 'POST' && req.url === '/spec') {
     let body = '';
     let settled = false;

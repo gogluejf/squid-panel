@@ -3,8 +3,8 @@ import { useSpecSocket } from './useSpecSocket';
 import { SpecRenderer } from './components/SpecRenderer';
 
 function App() {
-  const { connected, specs } = useSpecSocket();
   const [viewIndex, setViewIndex] = useState(0);
+  const { connected, specs } = useSpecSocket(undefined, () => setViewIndex(0));
 
   // specs[0] is newest. viewIndex 0 = newest, viewIndex N = Nth older.
   // "prev" (◀) = go back in time = older = index+1
