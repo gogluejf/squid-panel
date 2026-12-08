@@ -59,6 +59,8 @@ function App() {
   // use; reconnects with backoff if it drops. Firefox interrupts WebSockets
   // opened while the document is still loading, so defer the first connect
   // until the page has finished loading.
+  const [voiceSocket, setVoiceSocket] = useState<WebSocket | null>(null);
+
   function ensureVoiceSocket(): WebSocket | null {
     if (voiceWsRef.current
         && (voiceWsRef.current.readyState === WebSocket.OPEN
@@ -74,7 +76,10 @@ function App() {
       try {
         const ws = new WebSocket(VOICE_WS);
         ws.binaryType = 'arraybuffer'; // TTS PCM arrives as binary frames
-        ws.onopen = () => { voiceWsRef.current = ws; };
+        ws.onopen = () => {
+          voiceWsRef.current = ws;
+          setVoiceSocket(ws); // re-run the message-listener effect
+        };
         ws.onclose = () => {
           if (voiceWsRef.current === ws) voiceWsRef.current = null;
           // Reconnect after a short delay so a later hold still works.
@@ -129,9 +134,11 @@ function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Receive status replies and mirror the recording state.
+  // Receive status replies, TTS audio and stream results. Depends on
+  // voiceSocket state so the listener attaches as soon as the gateway
+  // socket opens (a ref alone would never re-run this effect).
   useEffect(() => {
-    const ws = voiceWsRef.current;
+    const ws = voiceSocket;
     if (!ws) return;
     const onMsg = (ev: MessageEvent) => {
       try {
