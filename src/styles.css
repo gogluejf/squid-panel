@@ -227,6 +227,8 @@ body {
 
 /* ---- Progress component ---- */
 .progress {
+  width: 100%;
+  max-width: 900px;
   background: rgba(6, 18, 31, 0.55);
   border: 1px solid var(--squid-accent-dim);
   border-radius: 8px;
@@ -362,6 +364,8 @@ body {
 
 /* ---- Status component ---- */
 .status {
+  width: 100%;
+  max-width: 900px;
   background: rgba(6, 18, 31, 0.55);
   border: 1px solid var(--squid-accent-dim);
   border-radius: 8px;
@@ -454,6 +458,8 @@ body {
 
 /* ---- Chart component ---- */
 .chart {
+  width: 100%;
+  max-width: 900px;
   background: rgba(6, 18, 31, 0.55);
   border: 1px solid var(--squid-accent-dim);
   border-radius: 8px;
@@ -527,6 +533,8 @@ body {
 }
 /* ---- Media component ---- */
 .media {
+  width: 100%;
+  max-width: 900px;
   background: rgba(6, 18, 31, 0.55);
   border: 1px solid var(--squid-accent-dim);
   border-radius: 8px;
@@ -590,6 +598,8 @@ body {
 
 /* ---- Code component ---- */
 .code {
+  width: 100%;
+  max-width: 900px;
   background: rgba(6, 18, 31, 0.55);
   border: 1px solid var(--squid-accent-dim);
   border-radius: 8px;
@@ -685,6 +695,8 @@ body {
 
 /* ---- Flow component ---- */
 .flow {
+  width: 100%;
+  max-width: 900px;
   background: rgba(6, 18, 31, 0.55);
   border: 1px solid var(--squid-accent-dim);
   border-radius: 8px;
@@ -819,6 +831,7 @@ body {
    SVG/HTML content sizes naturally inside it. */
 .custom {
   width: 100%;
+  max-width: 900px;
   max-width: 100%;
   margin: 0;
   padding: 1rem;
@@ -898,7 +911,7 @@ body {
 
 .notification {
   width: 100%;
-  max-width: 560px;
+  max-width: 900px;
   padding: 1.25rem 1.5rem;
   border-radius: 10px;
   font-size: 1.05rem;
@@ -962,6 +975,8 @@ body {
    value and the label, colored by direction. */
 
 .stats-cards {
+  width: 100%;
+  max-width: 900px;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1051,6 +1066,8 @@ body {
 /* ---- Timeline (2.11) ---- */
 
 .timeline {
+  width: 100%;
+  max-width: 900px;
   padding: 0.5rem 0;
   overflow-y: auto;
 }
@@ -1161,6 +1178,8 @@ body {
 
 /* Gauge — circular meter (Gauge.tsx) */
 .gauge {
+  width: 100%;
+  max-width: 900px;
   background: rgba(6, 18, 31, 0.55);
   border: 1px solid var(--squid-accent-dim);
   border-radius: 8px;

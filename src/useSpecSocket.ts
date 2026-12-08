@@ -54,6 +54,11 @@ export function useSpecSocket(
         // Only mark connected if this is still the current socket
         // (guards against StrictMode's double-mount racing).
         if (wsRef.current === ws) setConnected(true);
+        // On (re)connect the server replays the full history. Reset the list
+        // so the replay rebuilds it cleanly — merging replayed specs into a
+        // stale list would duplicate or, with the stale-socket guard below,
+        // drop them (the 19/19 → 10/10 counter glitch).
+        setSpecs([]);
         // The server replays history immediately on connect; consider the
         // replay over after a short grace window so only live specs buzz.
         replayDone.current = false;
@@ -61,27 +66,32 @@ export function useSpecSocket(
       };
 
       ws.onmessage = event => {
-        if (wsRef.current !== ws) return;
-        const raw = typeof event.data === 'string' ? event.data : '';
-        let spec: unknown;
-        try {
-          spec = JSON.parse(raw);
-        } catch {
-          spec = { parseError: true };
+        // During the replay window, accept messages from ANY socket: the
+        // server may flush replayed history right as we swap sockets, and
+        // dropping those (stale-socket guard) is what loses specs. Outside
+        // the replay window, ignore stale sockets as before.
+        if (!replayDone.current || wsRef.current === ws) {
+          const raw = typeof event.data === 'string' ? event.data : '';
+          let spec: unknown;
+          try {
+            spec = JSON.parse(raw);
+          } catch {
+            spec = { parseError: true };
+          }
+          // Control message: server flush clears every client's spec list
+          // and resets the history view to newest.
+          if ((spec as { flush?: boolean })?.flush === true) {
+            setSpecs([]);
+            onFlushRef.current?.();
+            return;
+          }
+          setSpecs(prev =>
+            [{ receivedAt: Date.now(), raw, spec }, ...prev].slice(0, 100),
+          );
+          // New spec arrived — let the pane give feedback (vibrate, etc.),
+          // except during the connect-time history replay.
+          if (replayDone.current) onSpecRef.current?.();
         }
-        // Control message: server flush clears every client's spec list
-        // and resets the history view to newest.
-        if ((spec as { flush?: boolean })?.flush === true) {
-          setSpecs([]);
-          onFlushRef.current?.();
-          return;
-        }
-        setSpecs(prev =>
-          [{ receivedAt: Date.now(), raw, spec }, ...prev].slice(0, 100),
-        );
-        // New spec arrived — let the pane give feedback (vibrate, etc.),
-        // except during the connect-time history replay.
-        if (replayDone.current) onSpecRef.current?.();
       };
 
       ws.onclose = () => {
