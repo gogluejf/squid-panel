@@ -139,6 +139,11 @@ function App() {
           const rec = d.state === 'recording' || d.state === 'starting';
           setRecording(rec || holdingRef.current);
         }
+        if (d.cmd === 'stream_result') {
+          // Sponge's pipeline delivered a streamed transcript. Surface it on
+          // the pane so the user sees what was captured.
+          showMicResult(d.transcript || null, d.detail);
+        }
       } catch { /* ignore non-JSON */ }
     };
     ws.addEventListener('message', onMsg);
@@ -154,6 +159,113 @@ function App() {
       window.removeEventListener('touchcancel', voiceUp);
     };
   }, []);
+
+  // ── mic stream (PRESS AND HOLD to capture) — desktop mic → binary PCM ─────
+  // Same gateway socket as the voice FAB. Press = stream_start + capture
+  // begins (button pulses cyan); release = stream_stop → gateway transcribes
+  // (hex transcribe) and delivers. The transcript result arrives later as a
+  // {"cmd":"stream_result"} push and is shown on the pane itself.
+  const [streaming, setStreaming] = useState(false);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const micCtxRef = useRef<AudioContext | null>(null);
+  const micNodeRef = useRef<ScriptProcessorNode | null>(null);
+  const micHoldingRef = useRef(false);
+
+  function stopMicStream() {
+    micNodeRef.current?.disconnect();
+    micNodeRef.current = null;
+    micCtxRef.current?.close().catch(() => {});
+    micCtxRef.current = null;
+    micStreamRef.current?.getTracks().forEach(t => t.stop());
+    micStreamRef.current = null;
+    setStreaming(false);
+  }
+
+  function showMicResult(text: string | null, detail?: string) {
+    // Push the transcript back onto the pane via the spec server.
+    const body = text
+      ? { type: 'notification', label: 'Voice captured',
+          message: text }
+      : { type: 'notification', label: 'Voice capture',
+          message: detail || 'No speech heard' };
+    fetch('/spec', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => { /* spec server down; ignore */ });
+  }
+
+  function startMicCapture() {
+    const ws = ensureVoiceSocket();
+    if (!ws) return;
+    const begin = () => {
+      voiceSend({ cmd: 'stream_start' });
+      navigator.mediaDevices.getUserMedia({ audio: {
+        channelCount: 1, echoCancellation: true, noiseSuppression: true,
+      } }).then(stream => {
+        micStreamRef.current = stream;
+        const Ctx = window.AudioContext
+          || (window as any).webkitAudioContext;
+        const ctx: AudioContext = new Ctx();
+        micCtxRef.current = ctx;
+        const src = ctx.createMediaStreamSource(stream);
+        // ScriptProcessor gives raw PCM cheaply (no DSP in the pane).
+        // 48k mono s16le — exactly what the gateway expects.
+        const node = ctx.createScriptProcessor(4096, 1, 1);
+        micNodeRef.current = node;
+        node.onaudioprocess = (ev) => {
+          const wsNow = voiceWsRef.current;
+          if (!wsNow || wsNow.readyState !== WebSocket.OPEN) return;
+          const input = ev.inputBuffer.getChannelData(0);
+          const pcm = new Int16Array(input.length);
+          for (let i = 0; i < input.length; i++) {
+            const s = Math.max(-1, Math.min(1, input[i]));
+            pcm[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+          }
+          wsNow.send(pcm.buffer);
+        };
+        src.connect(node);
+        node.connect(ctx.destination);
+        setStreaming(true);
+      }).catch((err) => {
+        console.warn('pane: mic capture failed', err);
+        micHoldingRef.current = false;
+        stopMicStream();
+        showMicResult(null, 'Mic access denied or unavailable');
+      });
+    };
+    if (ws.readyState === WebSocket.OPEN) begin();
+    else ws.addEventListener('open', begin, { once: true });
+  }
+
+  function micDown(e: React.SyntheticEvent) {
+    e.preventDefault();
+    if (micHoldingRef.current) return;
+    micHoldingRef.current = true;
+    buzz(20);
+    startMicCapture();
+  }
+  function micUp() {
+    if (!micHoldingRef.current) return;
+    micHoldingRef.current = false;
+    buzz([20, 40, 20]);
+    voiceSend({ cmd: 'stream_stop' });
+    stopMicStream();
+  }
+
+  // Release anywhere ends the capture (same as the voice FAB).
+  useEffect(() => {
+    const up = () => micUp();
+    window.addEventListener('mouseup', up);
+    window.addEventListener('touchcancel', up);
+    return () => {
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('touchcancel', up);
+    };
+  }, []);
+
+  // Clean up the mic if the page unloads mid-stream.
+  useEffect(() => () => stopMicStream(), []);
 
   return (
     <div className="pane">
@@ -196,14 +308,16 @@ function App() {
         >
           <img src="/assets/squid-mark.png" alt="squid" />
         </button>
-        {/* Cyan stub — desktop mic streaming (will drive the gateway's
-            virtual-mic audio path). Control comes with the real stream. */}
+        {/* Cyan mic — desktop mic stream: PRESS AND HOLD to capture; PCM
+            frames go to the gateway's virtual-mic path (hex transcribe). */}
         <button
-          className="nav-fab mic"
+          className={`nav-fab mic${streaming ? ' recording' : ''}`}
           type="button"
-          aria-label="Desktop mic (coming soon)"
-          title="Desktop mic stream — stub"
-          onClick={() => buzz(10)}
+          aria-label={streaming ? 'Release to finish capture' : 'Hold to capture'}
+          title={streaming ? 'Capturing — release to finish' : 'Hold to speak'}
+          onMouseDown={micDown}
+          onTouchStart={micDown}
+          onTouchEnd={micUp}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="9" y="3" width="6" height="11" rx="3" />
