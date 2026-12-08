@@ -13,6 +13,7 @@ export interface SpecMessage {
 export function useSpecSocket(
   url?: string,
   onFlush?: () => void,
+  onSpec?: () => void,
 ): {
   connected: boolean;
   specs: SpecMessage[];
@@ -25,6 +26,11 @@ export function useSpecSocket(
   const disposed = useRef(false);
   const onFlushRef = useRef(onFlush);
   onFlushRef.current = onFlush;
+  const onSpecRef = useRef(onSpec);
+  onSpecRef.current = onSpec;
+  // Specs received during the initial history replay (server sends the last
+  // 100 on connect) must not trigger feedback — only genuinely new ones.
+  const replayDone = useRef(false);
 
   useEffect(() => {
     disposed.current = false;
@@ -37,6 +43,10 @@ export function useSpecSocket(
         // Only mark connected if this is still the current socket
         // (guards against StrictMode's double-mount racing).
         if (wsRef.current === ws) setConnected(true);
+        // The server replays history immediately on connect; consider the
+        // replay over after a short grace window so only live specs buzz.
+        replayDone.current = false;
+        window.setTimeout(() => { replayDone.current = true; }, 1000);
       };
 
       ws.onmessage = event => {
@@ -58,6 +68,9 @@ export function useSpecSocket(
         setSpecs(prev =>
           [{ receivedAt: Date.now(), raw, spec }, ...prev].slice(0, 100),
         );
+        // New spec arrived — let the pane give feedback (vibrate, etc.),
+        // except during the connect-time history replay.
+        if (replayDone.current) onSpecRef.current?.();
       };
 
       ws.onclose = () => {

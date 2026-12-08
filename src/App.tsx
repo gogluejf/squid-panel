@@ -20,7 +20,11 @@ function buzz(pattern: number | number[]) {
 
 function App() {
   const [viewIndex, setViewIndex] = useState(0);
-  const { connected, specs } = useSpecSocket(undefined, () => setViewIndex(0));
+  const { connected, specs } = useSpecSocket(
+    undefined,
+    () => setViewIndex(0),
+    () => buzz([25, 40, 25]), // new spec arrived — same ack buzz as companion
+  );
 
   // ── voice FAB (hold to talk) — mirrors the presentations companion ───────
   const [recording, setRecording] = useState(false);
