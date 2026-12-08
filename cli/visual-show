@@ -35,6 +35,68 @@ MEDIA_EXTS = {
 TEXT_EXTS = {'.md', '.markdown', '.txt', '.json', '.py', '.ts', '.js', '.sh', '.yaml', '.yml', '.html', '.htm'}
 SVG_EXTS = {'.svg'}
 
+# Mirrors src/components/registry.tsx — keep in sync. The CLI refuses to send
+# a spec whose `type` is not a registered renderer, so typos (e.g. writing a
+# notification style like "success" into the type field) fail loudly here
+# instead of rendering an UNKNOWN SPEC card in the pane.
+KNOWN_TYPES = {
+    'chart', 'code', 'svg', 'html', 'flow', 'gauge', 'media',
+    'notification', 'progress', 'status', 'stats', 'timeline', 'timer',
+}
+
+# Common mix-ups → helpful suggestions. Values are registered types or prop
+# names the user probably meant.
+TYPE_HINTS = {
+    'success': 'notification style, not a type — use {"type":"notification","message":...} (style goes in the "type" prop INSIDE, or just omit it)',
+    'error': 'notification style, not a type — use {"type":"notification","message":...}',
+    'info': 'notification style, not a type — use {"type":"notification","message":...}',
+    'toast': 'use type "notification"',
+    'alert': 'use type "notification"',
+    'bar': 'use type "chart" with chartType "bar"',
+    'sparkline': 'use type "chart" with chartType "sparkline"',
+    'graph': 'use type "chart"',
+    'image': 'use type "media"',
+    'video': 'use type "media"',
+    'audio': 'use type "media"',
+    'text': 'use type "code" (or --file with --format markdown)',
+    'markdown': 'use type "code" with format "markdown" (or --file ... --format markdown)',
+    'cards': 'use type "stats"',
+    'stat': 'use type "stats"',
+    'clock': 'use type "timer"',
+    'countdown': 'use type "timer" with mode "countdown"',
+    'diagram': 'use type "flow"',
+    'svg-image': 'use type "svg"',
+}
+
+
+def validate_spec(spec):
+    """Return an error string if the spec is invalid, else None."""
+    if not isinstance(spec, dict):
+        return f"spec must be a JSON object, got {type(spec).__name__}"
+    t = spec.get('type')
+    if not isinstance(t, str) or not t:
+        return 'spec is missing a "type" field (e.g. {"type":"status",...})'
+    if t not in KNOWN_TYPES:
+        hint = TYPE_HINTS.get(t.lower())
+        msg = f"unknown spec type: \"{t}\" — registered types: {', '.join(sorted(KNOWN_TYPES))}"
+        if hint:
+            msg += f"\nhint: {hint}"
+        else:
+            closest = _closest(t, KNOWN_TYPES)
+            if closest:
+                msg += f"\ndid you mean \"{closest}\"?"
+        return msg
+    if 'label' not in spec:
+        return 'spec is missing a "label" field (3-5 words shown in the pane nav counter)'
+    return None
+
+
+def _closest(word, candidates):
+    """Cheap near-match: prefix or small edit distance."""
+    import difflib
+    matches = difflib.get_close_matches(word, candidates, n=1, cutoff=0.6)
+    return matches[0] if matches else None
+
 
 def parse_args(argv):
     port = int(os.environ.get("SQUID_VISUAL_PORT", DEFAULT_PORT))
@@ -149,6 +211,14 @@ def main():
         except json.JSONDecodeError as e:
             print(f"error: invalid JSON: {e}", file=sys.stderr)
             return 1
+
+    # Reject invalid specs BEFORE sending — the pane must never receive a
+    # spec it cannot render (UNKNOWN SPEC card). Errors are loud and specific.
+    err = validate_spec(spec)
+    if err:
+        print(f"error: {err}", file=sys.stderr)
+        print("nothing was sent to the pane", file=sys.stderr)
+        return 1
 
     url = f"http://localhost:{port}/spec"
     req = urllib.request.Request(
