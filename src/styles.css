@@ -959,32 +959,36 @@ body {
   font-style: italic;
 }
 
-/* ── Notification (task 2.9) ─────────────────────────────────────────────
-   Fixed toast overlay, top-right corner. The component renders inside the
-   visual zone in the React tree, but the overlay is taken out of flow so the
-   toast floats above everything without pushing content around. */
-
-.notification-overlay {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  z-index: 1000;
-  pointer-events: none; /* toast is informational only */
-}
+/* ── Notification ─────────────────────────────────────────────────────────
+   Rendered as a normal centered component in the visual zone (like the rest),
+   not a corner toast. The visual-zone flex centers it. Type colors come from
+   the accent stripe + tinted background per data-type. */
 
 .notification {
-  min-width: 180px;
-  max-width: 340px;
-  padding: 0.75rem 1.1rem;
+  width: 100%;
+  max-width: 560px;
+  padding: 1.25rem 1.5rem;
   border-radius: 10px;
-  font-size: 0.95rem;
-  line-height: 1.4;
+  font-size: 1.05rem;
+  line-height: 1.5;
   color: var(--ink);
   background: rgba(6, 18, 31, 0.92);
   border: 1px solid var(--squid-accent-dim);
-  border-left-width: 4px;
+  border-left-width: 5px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
   animation: notification-fade-in 250ms ease-out both;
+}
+
+.notification-label {
+  margin: 0 0 0.4rem 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--squid-accent);
+}
+
+.notification-message {
+  margin: 0;
 }
 
 /* Type colors: accent stripe + tinted background per data-type. */

@@ -24,6 +24,7 @@ import { useEffect, useState } from 'react';
 
 export interface NotificationProps {
   message: string;
+  label?: string;
   ttl?: number; // seconds, default 5
   type?: 'info' | 'success' | 'error';
 }
@@ -31,7 +32,7 @@ export interface NotificationProps {
 const VALID_TYPES: ReadonlyArray<string> = ['info', 'success', 'error'];
 const DEFAULT_TTL = 5;
 
-export function Notification({ message, ttl = DEFAULT_TTL, type = 'info' }: NotificationProps) {
+export function Notification({ message, label, ttl = DEFAULT_TTL, type = 'info' }: NotificationProps) {
   const validMessage = typeof message === 'string' && message.trim().length > 0;
   const effectiveTtl = typeof ttl === 'number' && Number.isFinite(ttl) ? ttl : DEFAULT_TTL;
   const effectiveType = VALID_TYPES.includes(type) ? type : 'info';
@@ -62,18 +63,13 @@ export function Notification({ message, ttl = DEFAULT_TTL, type = 'info' }: Noti
   if (gone) return null;
 
   return (
-    <section className="notification-overlay" aria-live="polite">
-      <div
-        key={message} // remount on message change so the fade-in replays
-        className="notification"
-        data-type={effectiveType}
-        data-leaving={leaving ? 'true' : 'false'}
-        onAnimationEnd={() => {
-          if (leaving) setGone(true);
-        }}
-      >
-        {message}
-      </div>
+    <section className="notification" aria-live="polite" data-type={effectiveType}
+      data-leaving={leaving ? 'true' : 'false'}
+      onAnimationEnd={() => { if (leaving) setGone(true); }}>
+      {typeof label === 'string' && label.trim() !== '' && (
+        <h3 className="notification-label">{label}</h3>
+      )}
+      <p className="notification-message">{message}</p>
     </section>
   );
 }
