@@ -8,10 +8,53 @@
 import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createReadStream, statSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
 import { extname, normalize, sep } from 'node:path';
 import { homedir } from 'node:os';
 
 const PORT = Number(process.env.PORT ?? 9377);
+
+// ── voice gateway bridge ─────────────────────────────────────────────────────
+// Shell out to the squid-voice-gw CLI (PATH first, then ~/.local/bin). The
+// pane never speaks HTTP to the gateway directly.
+function voiceGwCli(): string {
+  const path = process.env.PATH ?? '';
+  for (const dir of path.split(':')) {
+    if (!dir) continue;
+    const candidate = `${dir}/squid-voice-gw`;
+    try {
+      statSync(candidate);
+      return candidate;
+    } catch { /* keep looking */ }
+  }
+  return `${homedir()}/.local/bin/squid-voice-gw`;
+}
+
+function runVoiceGw(action: string, timeoutSec: number): { stdout: string } {
+  const stdout = execFileSync(voiceGwCli(), [action], {
+    encoding: 'utf8',
+    timeout: timeoutSec * 1000,
+  });
+  return { stdout };
+}
+
+let voiceBusy = false;
+
+/** Fire-and-forget voice command in a worker; stop can block on transcription. */
+function voiceCmd(action: 'start' | 'stop'): boolean {
+  if (action === 'start' && voiceBusy) return false; // already capturing
+  voiceBusy = true;
+  const child = spawn(voiceGwCli(), [action], { stdio: 'ignore' });
+  child.on('close', code => {
+    console.log('[server] voice/%s exited with %s', action, code);
+    voiceBusy = false;
+  });
+  child.on('error', err => {
+    console.error('[server] voice/%s failed: %s', action, err.message);
+    voiceBusy = false;
+  });
+  return true;
+}
 
 // Media roots: GET /file may be given an absolute path (served directly, no
 // root restriction) or a bare name (resolved against the default media dir).
@@ -88,6 +131,33 @@ const server = createServer((req, res) => {
     broadcast(JSON.stringify({ flush: true }));
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true, clients: clientCount() }));
+    return;
+  }
+
+  // ── voice channel ─────────────────────────────────────────────────────────
+  // The pane's only network peer for voice: endpoints shell out to the
+  // squid-voice-gw CLI so there is no HTTP-to-HTTP coupling between the
+  // daemons (same pattern as the presentations deck server).
+  if (req.method === 'POST' && (req.url === '/voice/start' || req.url === '/voice/stop')) {
+    const action = req.url === '/voice/start' ? 'start' : 'stop';
+    const accepted = voiceCmd(action);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(accepted
+      ? { ok: true, action }
+      : { ok: false, action, error: 'busy' }));
+    return;
+  }
+
+  if (req.method === 'GET' && req.url?.startsWith('/voice/status')) {
+    try {
+      const out = runVoiceGw('status', 10);
+      const data = JSON.parse(out.stdout || '{}');
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(data));
+    } catch (e) {
+      res.writeHead(502, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: String(e) }));
+    }
     return;
   }
 

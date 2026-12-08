@@ -161,6 +161,19 @@ body {
   border-color: #f08912;
 }
 
+/* Recording state — pulsing orange ring, same as the presentations companion */
+.nav-fab.recording {
+  transform: scale(1.06);
+  border-color: #f08912;
+  box-shadow: 0 0 0 6px rgba(240, 137, 18, 0.25), 0 0 24px rgba(240, 137, 18, 0.5);
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes voice-pulse {
+  0%, 100% { box-shadow: 0 0 0 6px rgba(240, 137, 18, 0.25), 0 0 24px rgba(240, 137, 18, 0.5); }
+  50% { box-shadow: 0 0 0 10px rgba(240, 137, 18, 0.35), 0 0 34px rgba(240, 137, 18, 0.7); }
+}
+
 /* Spec counter + label */
 .spec-counter {
   text-align: center;
