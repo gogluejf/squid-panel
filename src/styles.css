@@ -830,7 +830,12 @@ body {
 }
 
 .flow-node[data-state='pending'] {
-  opacity: 0.45;
+  opacity: 0.75;
+}
+
+.flow-node[data-state='pending'] .flow-node-box {
+  stroke-width: 1;
+  opacity: 0.6;
 }
 
 .flow-node[data-state='active'] .flow-node-box {

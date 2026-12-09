@@ -74,6 +74,8 @@ const MAX_LABEL_LINES = 3; // beyond this, truncate with ellipsis
 
 // Mix a hex color with a dark base to produce a dark "tinted" box fill.
 // Non-hex colors (CSS names) fall back to the default ocean fill.
+// All states use the same tint level — the visual distinction comes from
+// opacity + glow (active) + border dimness, not from the fill.
 function darkTint(color: string | undefined): string {
   if (!color || !color.startsWith('#')) return 'var(--ocean-mid)';
   let hex = color.slice(1);
