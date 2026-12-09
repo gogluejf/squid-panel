@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useSpecSocket } from './useSpecSocket';
 import { SpecRenderer } from './components/SpecRenderer';
 import { VoiceOverlay } from './components/VoiceOverlay';
+import { PixelSquid } from './components/PixelSquid';
 
 // Voice gateway — the pane talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
@@ -463,7 +464,7 @@ function App() {
         {current ? (
           <SpecRenderer spec={current.spec} />
         ) : (
-          <p className="spec-empty">No specs yet — waiting for agent…</p>
+          <PixelSquid />
         )}
       </main>
       <footer className="nav-space">

@@ -1397,3 +1397,23 @@ body {
   width: 100%;
   height: 100%;
 }
+
+/* ---- Pixel squid — ambient backdrop for the empty pane ---- */
+
+.pixel-squid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.visual-zone {
+  position: relative;
+}
+
+.visual-zone > .spec-empty {
+  position: relative;
+  z-index: 1;
+}
