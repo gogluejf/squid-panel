@@ -10,12 +10,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "dagre": "^0.8.5",
     "marked": "^18.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "shiki": "^4.6.1"
   },
   "devDependencies": {
+    "@types/dagre": "^0.7.54",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.11",
     "@types/react": "^18.3.12",

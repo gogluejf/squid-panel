@@ -421,6 +421,29 @@ function App() {
   // Clean up the mic if the page unloads mid-stream.
   useEffect(() => () => stopMicStream(), []);
 
+  // Keyboard navigation: left/right arrows to navigate specs
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't interfere with input fields or text areas
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' && canPrev) {
+        e.preventDefault();
+        buzz(15);
+        goTo(idx + 1);
+      } else if (e.key === 'ArrowRight' && canNext) {
+        e.preventDefault();
+        buzz(15);
+        goTo(idx - 1);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [canPrev, canNext, idx, goTo]);
+
   return (
     <div className={`pane${streaming ? ' mic-streaming' : ''}`}>
       {/* Full-screen voice feedback: pane dims + blurs behind a neon
