@@ -7,9 +7,11 @@
 
 import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, statSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { extname, normalize, sep } from 'node:path';
 import { homedir } from 'node:os';
+import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
 
 const PORT = Number(process.env.PORT ?? 9377);
 
@@ -159,10 +161,65 @@ const server = createServer((req, res) => {
         res.end('invalid JSON');
         return;
       }
+      // Every spec gets a stable UUID so clients can track answers and
+      // deduplicate (questions especially: one id = one answer).
+      if (typeof spec === 'object' && spec !== null && !Array.isArray(spec)) {
+        (spec as Record<string, unknown>).id ??= randomUUID();
+      }
       const payload = JSON.stringify(spec);
       broadcast(payload);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true, clients: clientCount() }));
+    });
+    return;
+  }
+
+  if (req.url === '/answer') {
+    // CORS: the pane is served from :5173 (Vite) and posts here on :9377.
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.writeHead(405, { 'Content-Type': 'text/plain' });
+      res.end('method not allowed');
+      return;
+    }
+    // Pane → server: a question answer. Body: { id, answer } where `answer`
+    // is the chosen choice's value (or "cancelled"). The server looks up the
+    // question spec by id (history + in-flight questions), builds a labelled
+    // message, and delivers it to the live Squid-OS TUI via `squid-os input
+    // send --source pane`. The answer is then broadcast back so every pane
+    // sees the question as resolved.
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      let obj: Record<string, unknown>;
+      try {
+        obj = JSON.parse(body);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'text/plain' });
+        res.end('invalid JSON');
+        return;
+      }
+      const id = typeof obj.id === 'string' ? obj.id : '';
+      const answer = typeof obj.answer === 'string' ? obj.answer : '';
+      if (!id || !answer) {
+        res.writeHead(400, { 'Content-Type': 'text/plain' });
+        res.end('id and answer are required');
+        return;
+      }
+      deliverAnswer(id, answer).then(result => {
+        res.writeHead(result.ok ? 200 : 502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+      }).catch(err => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' });
+        res.end(String(err));
+      });
     });
     return;
   }
@@ -193,7 +250,199 @@ server.on('upgrade', (req, socket, head) => {
 const HISTORY_MAX = 100;
 const history: string[] = [];
 
+// ── Question answering ──────────────────────────────────────────────────────
+// Questions are specs with type "question". The server remembers the last
+// question per id so an /answer can be labelled with its full context
+// ("Question: … / Answer: …") even when the user replies much later, after
+// newer specs have pushed it out of view. Persisted to disk so answers still
+// work across server restarts.
+const QUESTIONS_FILE = `${homedir()}/.config/squid-os-visual/questions.json`;
+const questionsById = new Map<string, { question: string; choices: Array<{ label: string; value: string }> }>();
+const ANSWERED_MAX = 200;
+
+// Answers are persisted separately: the server is the source of truth for
+// "was this question answered?", so any pane (phone, second browser, reload)
+// sees the resolved state — history replay injects it, and dedup survives
+// server restarts.
+const ANSWERS_FILE = `${homedir()}/.config/squid-os-visual/answers.json`;
+const answersById = new Map<string, { answer: string; cancelled: boolean }>();
+
+function loadAnswers(): void {
+  try {
+    if (!existsSync(ANSWERS_FILE)) return;
+    const data = JSON.parse(readFileSync(ANSWERS_FILE, 'utf8'));
+    if (data && typeof data === 'object') {
+      for (const [id, a] of Object.entries(data)) {
+        if (a && typeof a === 'object') {
+          const rec = a as { answer?: unknown; cancelled?: unknown };
+          if (typeof rec.answer === 'string') {
+            answersById.set(id, { answer: rec.answer, cancelled: rec.cancelled === true });
+          }
+        }
+      }
+    }
+  } catch { /* corrupt file — start fresh */ }
+}
+
+function saveAnswers(): void {
+  try {
+    const obj: Record<string, unknown> = {};
+    for (const [id, a] of answersById) obj[id] = a;
+    writeFileSync(ANSWERS_FILE, JSON.stringify(obj));
+  } catch { /* best effort */ }
+}
+
+function loadQuestions(): void {
+  try {
+    if (!existsSync(QUESTIONS_FILE)) return;
+    const data = JSON.parse(readFileSync(QUESTIONS_FILE, 'utf8'));
+    if (data && typeof data === 'object') {
+      for (const [id, q] of Object.entries(data)) {
+        if (q && typeof q === 'object') {
+          questionsById.set(id, q as { question: string; choices: Array<{ label: string; value: string }> });
+        }
+      }
+    }
+  } catch { /* corrupt file — start fresh */ }
+}
+
+function saveQuestions(): void {
+  try {
+    const obj: Record<string, unknown> = {};
+    for (const [id, q] of questionsById) obj[id] = q;
+    writeFileSync(QUESTIONS_FILE, JSON.stringify(obj));
+  } catch { /* best effort */ }
+}
+
+loadQuestions();
+loadAnswers();
+
+// ── Server-side answers: the authoritative resolved state ───────────────────
+// The history ring buffer stores raw payloads; questions alone are not enough
+// because a reload replays the unresolved question. After answering, the
+// server rewrites the matching question entry in history with `answered` and
+// `cancelled` merged in, so every replay (and every pane) sees the resolved
+// state. The `question_answered` marker itself is broadcast live only — it
+// never enters history, otherwise a reload would render it as an unknown-spec
+// card next to the (now resolved) question.
+function applyAnswerToHistory(id: string, answerLabel: string, isCancel: boolean): void {
+  let touched = false;
+  for (let i = history.length - 1; i >= 0; i--) {
+    let spec: Record<string, unknown>;
+    try { spec = JSON.parse(history[i]); } catch { continue; }
+    if (spec && spec.type === 'question' && spec.id === id) {
+      history[i] = JSON.stringify({
+        ...spec,
+        answered: answerLabel,
+        cancelled: isCancel,
+      });
+      touched = true;
+      // Only the newest matching entry needs the merge.
+      break;
+    }
+  }
+  if (!touched) {
+    console.warn('[server] answered question id %s not found in history', id);
+  }
+}
+
+function rememberQuestion(spec: Record<string, unknown>): void {
+  const id = spec.id;
+  if (typeof id !== 'string') return;
+  if (spec.type !== 'question') return;
+  const question = typeof spec.question === 'string' ? spec.question : '';
+  const rawChoices = Array.isArray(spec.choices) ? spec.choices : [];
+  const choices = rawChoices
+    .map((c: unknown) => {
+      if (typeof c === 'string') return { label: c, value: c };
+      if (c && typeof c === 'object') {
+        const o = c as Record<string, unknown>;
+        const label = typeof o.label === 'string' ? o.label : '';
+        const value = typeof o.value === 'string' ? o.value : label;
+        return { label, value };
+      }
+      return null;
+    })
+    .filter((c): c is { label: string; value: string } => c !== null && c.label !== '');
+  questionsById.set(id, { question, choices });
+  // Bound memory: drop the oldest when over the cap.
+  if (questionsById.size > ANSWERED_MAX) {
+    const oldest = questionsById.keys().next().value;
+    if (oldest !== undefined) questionsById.delete(oldest);
+  }
+  saveQuestions();
+}
+
+function deliverAnswer(id: string, answer: string): Promise<{ ok: boolean; detail?: string; error?: string }> {
+  const q = questionsById.get(id);
+  if (!q) {
+    return Promise.resolve({ ok: false, error: `unknown question id: ${id}` });
+  }
+  if (answersById.has(id)) {
+    return Promise.resolve({ ok: false, error: 'question already answered' });
+  }
+  // Resolve the chosen label for a friendlier message.
+  const choice = q.choices.find(c => c.value === answer || c.label === answer);
+  const answerLabel = choice ? choice.label : answer;
+  const isCancel = answer === 'cancelled' || answer === 'cancel';
+
+  // Build the delivered message: full context so a late answer still reads
+  // clearly in the transcript. ONE line only — `squid-os input send` reads a
+  // single line from stdin, so newlines would truncate the answer.
+  const message = isCancel
+    ? `Question annulée — « ${q.question} »`
+    : `Question : ${q.question} — Réponse : ${answerLabel}`;
+
+  // Persist the resolved state FIRST: even if delivery below fails, the pane
+  // must not keep offering an answer the server already has.
+  answersById.set(id, { answer: answerLabel, cancelled: isCancel });
+  if (answersById.size > ANSWERED_MAX) {
+    // Drop oldest answers (Map preserves insertion order).
+    const it = answersById.keys().next();
+    if (!it.done) answersById.delete(it.value);
+  }
+  saveAnswers();
+
+  // Rewrite the question entry in history so reloads and late-joining panes
+  // replay the question already resolved — no stale buttons, no extra card.
+  applyAnswerToHistory(id, answerLabel, isCancel);
+
+  // Broadcast a resolved marker so every LIVE pane flips the question to
+  // answered without a reload. Live-only: never pushed into history.
+  sendToClients(JSON.stringify({
+    type: 'question_answered',
+    id,
+    answer: answerLabel,
+    cancelled: isCancel,
+  }));
+
+  // Deliver to the live Squid-OS TUI. Source "pane" so the TUI shows 👆.
+  // The message text goes via stdin (the CLI reads it from there), not as an
+  // argument — otherwise newlines/multiline break argument parsing.
+  return new Promise(resolve => {
+    const child = execFile('squid-os', ['input', 'send', '--source', 'pane', '--when', 'after-turn'],
+      { timeout: 15000 }, (err, stdout, stderr) => {
+        if (err) {
+          resolve({ ok: false, error: `squid-os input failed: ${stderr || err.message}` });
+          return;
+        }
+        resolve({ ok: true, detail: stdout.trim() || 'delivered' });
+      });
+    if (child.stdin) {
+      child.stdin.write(message);
+      child.stdin.end();
+    }
+  });
+}
+
 function recordAndBroadcast(payload: string): void {
+  // Remember question specs so /answer can label them later.
+  try {
+    const spec = JSON.parse(payload);
+    if (spec && typeof spec === 'object' && !Array.isArray(spec)) {
+      rememberQuestion(spec as Record<string, unknown>);
+    }
+  } catch { /* non-JSON payloads pass through */ }
   history.push(payload);
   if (history.length > HISTORY_MAX) history.shift();
   sendToClients(payload);
@@ -226,7 +475,21 @@ wss.on('connection', ws => {
   // client has the same buffer regardless of when it connected.
   ws.send(JSON.stringify({ replay: 'begin' }));
   for (const payload of history) {
-    if (ws.readyState === WebSocket.OPEN) ws.send(payload);
+    if (ws.readyState !== WebSocket.OPEN) continue;
+    // Backfill `answered` for questions already answered on a previous
+    // server run (answers.json outlives the in-memory history buffer), so
+    // replay sends the resolved question, not a stale unresolved one.
+    let out = payload;
+    try {
+      const spec = JSON.parse(payload);
+      if (spec && spec.type === 'question' && typeof spec.id === 'string' && !spec.answered) {
+        const known = answersById.get(spec.id);
+        if (known) {
+          out = JSON.stringify({ ...spec, answered: known.answer, cancelled: known.cancelled });
+        }
+      }
+    } catch { /* non-JSON payloads pass through */ }
+    ws.send(out);
   }
 
   ws.send(JSON.stringify({ replay: 'end' }));

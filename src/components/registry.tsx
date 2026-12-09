@@ -12,6 +12,7 @@ import { Gauge } from './Gauge';
 import { Media } from './Media';
 import { Notification } from './Notification';
 import { Progress } from './Progress';
+import { Question } from './Question';
 import { Status } from './Status';
 import { StatsCards } from './StatsCards';
 import { Timeline } from './Timeline';
@@ -31,6 +32,7 @@ export const registry: Record<string, ComponentType<any>> = {
   media: Media,
   notification: Notification,
   progress: Progress,
+  question: Question,
   status: Status,
   stats: StatsCards,
   timeline: Timeline,

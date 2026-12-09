@@ -101,6 +101,26 @@ export function useSpecSocket(
           setSpecs([]);
           callbacks.current.onFlush?.();
         } else {
+          // question_answered markers are not standalone specs: they update
+          // the matching question spec in history so every pane flips it to
+          // resolved. They are never added to the visible list.
+          const answered = spec as { type?: string; id?: string; answer?: string; cancelled?: boolean } | null;
+          if (answered?.type === 'question_answered' && typeof answered.id === 'string') {
+            const next = historyRef.current.map(entry => {
+              const s = entry.spec as Record<string, unknown> | null;
+              if (s && s.type === 'question' && s.id === answered.id) {
+                return {
+                  ...entry,
+                  spec: { ...s, answered: answered.answer ?? '', cancelled: answered.cancelled === true },
+                };
+              }
+              return entry;
+            });
+            historyRef.current = next;
+            rememberHistory(next);
+            setSpecs(next);
+            return;
+          }
           // Identical payloads are still distinct NEW messages.
           historyRef.current = [{ raw, spec, receivedAt: Date.now() }, ...historyRef.current].slice(0, 100);
           rememberHistory(historyRef.current);
