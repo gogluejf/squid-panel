@@ -895,6 +895,25 @@ body {
   opacity: 0.8;
 }
 
+.flow-download {
+  margin-top: 0.5rem;
+  color: var(--squid-accent);
+  font-size: 0.8rem;
+  text-decoration: none;
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 4px;
+  padding: 0.25rem 0.75rem;
+  background: transparent;
+  cursor: pointer;
+  align-self: flex-start;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.flow-download:hover {
+  background: rgba(41, 211, 194, 0.12);
+  border-color: var(--squid-accent);
+}
+
 /* Ball traveling along the edge path (motion driven by animateMotion). */
 .flow-ball {
   filter: drop-shadow(0 0 3px rgba(41, 211, 194, 0.7));

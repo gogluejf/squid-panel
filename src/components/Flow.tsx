@@ -3,6 +3,7 @@
 // cycles, supports top-to-bottom or left-to-right). We keep our visual
 // treatment: colored boxes, animated balls, dashed edges, state badges.
 
+import { useRef } from 'react';
 import dagre from 'dagre';
 
 export type NodeState = 'pending' | 'active' | 'done' | 'error';
@@ -132,6 +133,47 @@ function InvalidNote({ reason }: { reason: string }) {
 }
 
 export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  const downloadPNG = () => {
+    const svg = svgRef.current;
+    if (!svg) return;
+
+    // Serialize SVG to string
+    const serializer = new XMLSerializer();
+    const svgString = serializer.serializeToString(svg);
+
+    // Create canvas
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Create image from SVG
+    const img = new Image();
+    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+
+    img.onload = () => {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+
+      // Download
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const pngUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = pngUrl;
+        a.download = 'flow-diagram.png';
+        a.click();
+        URL.revokeObjectURL(pngUrl);
+      }, 'image/png');
+    };
+
+    img.src = url;
+  };
+
   if (!Array.isArray(nodes)) {
     return <InvalidNote reason="invalid spec: `nodes` must be an array" />;
   }
@@ -270,6 +312,7 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
   return (
     <section className="flow">
       <svg
+        ref={svgRef}
         className="flow-svg"
         viewBox={`0 0 ${vbW} ${vbH}`}
         role="img"
@@ -363,6 +406,9 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
       {skippedEdges > 0 ? (
         <p className="flow-invalid">skipped {skippedEdges} edge{skippedEdges > 1 ? 's' : ''} with missing endpoints</p>
       ) : null}
+      <button className="flow-download" onClick={downloadPNG}>
+        Download PNG
+      </button>
     </section>
   );
 }
