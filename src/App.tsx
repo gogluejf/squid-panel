@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useSpecSocket } from './useSpecSocket';
 import { SpecRenderer } from './components/SpecRenderer';
+import { VoiceOverlay } from './components/VoiceOverlay';
 
 // Voice gateway — the pane talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
@@ -264,9 +265,14 @@ function App() {
   const micStreamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const micNodeRef = useRef<ScriptProcessorNode | null>(null);
+  const micAnalyserRef = useRef<AnalyserNode | null>(null);
   const micHoldingRef = useRef(false);
 
+  // Stable getter for the VoiceOverlay's rAF loop (no re-renders).
+  const getMicAnalyser = useCallback(() => micAnalyserRef.current, []);
+
   function stopMicStream() {
+    micAnalyserRef.current = null;
     micNodeRef.current?.disconnect();
     micNodeRef.current = null;
     micCtxRef.current?.close().catch(() => {});
@@ -311,6 +317,13 @@ function App() {
         const ctx: AudioContext = new Ctx();
         micCtxRef.current = ctx;
         const src = ctx.createMediaStreamSource(stream);
+        // AnalyserNode taps the same stream for the visual waveform overlay
+        // (read-only — the capture path below is untouched).
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.5;
+        micAnalyserRef.current = analyser;
+        src.connect(analyser);
         // ScriptProcessor gives raw PCM cheaply (no DSP in the pane).
         // 48k mono s16le — exactly what the gateway expects.
         const node = ctx.createScriptProcessor(4096, 1, 1);
@@ -408,7 +421,10 @@ function App() {
   useEffect(() => () => stopMicStream(), []);
 
   return (
-    <div className="pane">
+    <div className={`pane${streaming ? ' mic-streaming' : ''}`}>
+      {/* Full-screen voice feedback: pane dims + blurs behind a neon
+          waveform while the mic is held (streaming = true). */}
+      {streaming && <VoiceOverlay getAnalyser={getMicAnalyser} />}
       <header className="brand">
         <img src="/assets/squid-logo.png" alt="Squid OS" className="brand-logo" />
         <span className={`ws-status ${connected ? 'ws-online' : 'ws-offline'}`}>

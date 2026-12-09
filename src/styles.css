@@ -1357,3 +1357,43 @@ body {
   font-size: 0.85rem;
   font-style: italic;
 }
+
+/* ── Voice overlay — mic-held full-screen feedback ───────────────────────
+   While streaming, the pane content dims + blurs BEHIND a light veil (the
+   header and nav stay crisp — only the spec area blurs) and a neon-blue
+   electric waveform ripples across the centre, driven by the live mic level.
+   Overlay is pointer-events:none so releasing the mic (mouseup on window)
+   still ends capture normally. */
+
+.pane.mic-streaming .brand,
+.pane.mic-streaming .nav-space {
+  filter: none;
+  position: relative;
+  z-index: 60;
+}
+
+.pane.mic-streaming > :not(.voice-overlay):not(.brand):not(.nav-space) {
+  filter: blur(8px) brightness(0.6) saturate(0.85);
+  transition: filter 0.25s ease;
+}
+
+.voice-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: rgba(4, 10, 20, 0.18);
+  animation: voice-overlay-in 0.22s ease-out;
+}
+
+@keyframes voice-overlay-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.voice-overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
