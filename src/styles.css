@@ -813,7 +813,10 @@ body {
   color: var(--squid-accent);
 }
 
-/* Nodes: default (pending) is dimmed; states restyle via data-state. */
+/* Nodes: default (pending) is dimmed; states restyle via data-state.
+   Note: no inline stroke/fill rules here — the component sets stroke and
+   fill attributes from the spec's `color` prop, and a CSS rule would
+   override them. State accents come from the corner badges + opacity. */
 .flow-node-box {
   fill: var(--ocean-mid);
   stroke: var(--ink-dim);
@@ -832,19 +835,13 @@ body {
 }
 
 .flow-node[data-state='active'] .flow-node-box {
-  stroke: var(--squid-accent);
-  fill: rgba(41, 211, 194, 0.12);
+  stroke-width: 2.5;
   filter: drop-shadow(0 0 4px rgba(41, 211, 194, 0.5));
   animation: flow-pulse 1.4s ease-in-out infinite;
 }
 
-.flow-node[data-state='done'] .flow-node-box {
-  stroke: #3ddc84;
-}
-
-.flow-node[data-state='error'] .flow-node-box {
-  stroke: #ff5c6c;
-  fill: rgba(255, 92, 108, 0.1);
+.flow-node[data-state='done'] {
+  opacity: 0.85;
 }
 
 /* Check / error badges pinned to the node's top-right corner. */
@@ -874,24 +871,31 @@ body {
   font-weight: 700;
 }
 
-/* Edges: draw themselves in via dasharray/dashoffset. pathLength=1 in the
-   component means dash values are fractions of the path, not real units.
-   Stagger with nth-child so a graph draws left-to-right-ish. */
+/* Edges: static curves. Direction is shown by the travelling ball
+   (.flow-ball + animateMotion in the component), not by a draw-in effect.
+   Stroke comes from the component (inline attr), so no CSS stroke here. */
 .flow-edge {
   fill: none;
   stroke: var(--squid-accent-dim);
   stroke-width: 1.5;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: flow-draw 900ms ease-out forwards;
 }
 
-.flow-edge:nth-child(3n) {
-  animation-delay: 150ms;
+/* Backward edges (cycles) are dashed to distinguish them. */
+.flow-edge-back {
+  stroke-dasharray: 5 4;
+  stroke-width: 1.25;
+  opacity: 0.8;
 }
 
-.flow-edge:nth-child(3n + 1) {
-  animation-delay: 300ms;
+/* Ball traveling along the edge path (motion driven by animateMotion). */
+.flow-ball {
+  filter: drop-shadow(0 0 3px rgba(41, 211, 194, 0.7));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-ball {
+    display: none;
+  }
 }
 
 @keyframes flow-pulse {
@@ -903,12 +907,6 @@ body {
   50% {
     stroke-opacity: 0.55;
     filter: drop-shadow(0 0 8px rgba(41, 211, 194, 0.8));
-  }
-}
-
-@keyframes flow-draw {
-  to {
-    stroke-dashoffset: 0;
   }
 }
 
