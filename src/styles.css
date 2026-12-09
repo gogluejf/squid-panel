@@ -724,18 +724,15 @@ body {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
 }
 
-/* Plain (unhighlighted / failed / unknown-language) code block. */
+/* Plain (unhighlighted / failed / unknown-language) code block — the outer
+   .code frame is the single contour; no nested border or background. */
 .code-plain {
-  background: rgba(6, 18, 31, 0.7);
-  border: 1px solid var(--squid-accent-dim);
-  border-radius: 6px;
-  padding: 0.75rem;
+  background: transparent;
+  padding: 0;
   font-size: 0.85rem;
   overflow: auto;
   line-height: 1.5;
-}
-
-.code-plain code {
+  color: var(--ink);
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
 }
 

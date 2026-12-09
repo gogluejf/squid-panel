@@ -29,7 +29,10 @@ function csp(): string {
   ];
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'", // Vite injects inline module preload helpers
+    // 'unsafe-eval' is required by shiki: it compiles TextMate grammars to
+    // WebAssembly at runtime, and the browser blocks WASM instantiate()
+    // without it. The pane only runs first-party code, so this is safe here.
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     // Images/audio/video may also come from the spec server (:9377) — the
     // media component rewrites /file?path=... URLs to that origin.

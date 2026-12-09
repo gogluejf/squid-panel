@@ -69,8 +69,9 @@ function CodeBody({ content, language }: { content: string; language?: string })
           if (cancelled) return;
           const out = highlighter.codeToHtml(content, { lang: language, theme: THEME });
           setHtml(out);
-        } catch {
+        } catch (err) {
           // No grammar for this language (or highlighting failed) — plain <pre>.
+          console.warn('pane: shiki highlight failed', language, err);
           if (!cancelled) setHtml(null);
         }
       } else {
