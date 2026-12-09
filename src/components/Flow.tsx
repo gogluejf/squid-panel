@@ -74,20 +74,20 @@ const MAX_LABEL_LINES = 3; // beyond this, truncate with ellipsis
 
 // Mix a hex color with a dark base to produce a dark "tinted" box fill.
 // Non-hex colors (CSS names) fall back to the default ocean fill.
-function darkTint(color: string | undefined): string | undefined {
-  if (!color || !color.startsWith('#')) return undefined;
+function darkTint(color: string | undefined): string {
+  if (!color || !color.startsWith('#')) return 'var(--ocean-mid)';
   let hex = color.slice(1);
   if (hex.length === 3 || hex.length === 4) {
     hex = hex.split('').map(c => c + c).join('');
   }
-  if (hex.length < 6) return undefined;
+  if (hex.length < 6) return 'var(--ocean-mid)';
   const r = parseInt(hex.slice(0, 2), 16);
   const g = parseInt(hex.slice(2, 4), 16);
   const b = parseInt(hex.slice(4, 6), 16);
-  if ([r, g, b].some(v => Number.isNaN(v))) return undefined;
-  // 18% color + 82% deep ocean (roughly #061220).
+  if ([r, g, b].some(v => Number.isNaN(v))) return 'var(--ocean-mid)';
+  // 22% color + 78% deep ocean (roughly #061220).
   const mix = (c: number, base: number) =>
-    Math.round(c * 0.18 + base * 0.82);
+    Math.round(c * 0.22 + base * 0.78);
   return `rgb(${mix(r, 6)}, ${mix(g, 18)}, ${mix(b, 32)})`;
 }
 

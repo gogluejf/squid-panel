@@ -818,7 +818,6 @@ body {
    fill attributes from the spec's `color` prop, and a CSS rule would
    override them. State accents come from the corner badges + opacity. */
 .flow-node-box {
-  fill: var(--ocean-mid);
   stroke: var(--ink-dim);
   stroke-width: 1.5;
   transition: stroke 250ms ease, fill 250ms ease;
@@ -873,16 +872,17 @@ body {
 
 /* Edges: static curves. Direction is shown by the travelling ball
    (.flow-ball + animateMotion in the component), not by a draw-in effect.
-   Stroke comes from the component (inline attr), so no CSS stroke here. */
+   Stroke comes from the component (inline attr), so no CSS stroke here.
+   All edges are dashed per user preference. */
 .flow-edge {
   fill: none;
   stroke: var(--squid-accent-dim);
   stroke-width: 1.5;
+  stroke-dasharray: 5 4;
 }
 
-/* Backward edges (cycles) are dashed to distinguish them. */
+/* Backward edges (cycles) are slightly thinner and more transparent. */
 .flow-edge-back {
-  stroke-dasharray: 5 4;
   stroke-width: 1.25;
   opacity: 0.8;
 }
