@@ -107,9 +107,9 @@ export function VoiceOverlay({ getAnalyser }: VoiceOverlayProps) {
       };
 
       const boost = 0.75 + smoothAmp * 1.6;
-      stroke(14, '#0891b2', 42 * boost, 0.35);   // wide haze
-      stroke(6, '#22d3ff', 28 * boost, 0.8);     // neon body
-      stroke(2.2, '#e0feff', 12 * boost, 1);     // hot core
+      stroke(9, '#0891b2', 30 * boost, 0.35);   // wide haze
+      stroke(3.5, '#22d3ff', 18 * boost, 0.8);  // neon body
+      stroke(1.4, '#e0feff', 8 * boost, 1);     // hot core
 
       // ── energy particles riding the loudest spots ───────────────────────
       if (smoothAmp > 0.18) {
