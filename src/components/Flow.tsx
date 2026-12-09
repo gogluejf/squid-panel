@@ -139,9 +139,26 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
     const svg = svgRef.current;
     if (!svg) return;
 
+    // Get computed styles from the document and inject them into the SVG
+    const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    const cssText = Array.from(document.styleSheets)
+      .flatMap(sheet => {
+        try {
+          return Array.from(sheet.cssRules).map(rule => rule.cssText);
+        } catch {
+          return [];
+        }
+      })
+      .join('\n');
+    styleEl.textContent = cssText;
+    svg.insertBefore(styleEl, svg.firstChild);
+
     // Serialize SVG to string
     const serializer = new XMLSerializer();
     const svgString = serializer.serializeToString(svg);
+
+    // Remove the injected style element
+    svg.removeChild(styleEl);
 
     // Create canvas
     const canvas = document.createElement('canvas');
@@ -154,9 +171,24 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
     const url = URL.createObjectURL(svgBlob);
 
     img.onload = () => {
-      canvas.width = img.width;
-      canvas.height = img.height;
-      ctx.drawImage(img, 0, 0);
+      // Get actual SVG dimensions from viewBox
+      const viewBox = svg.getAttribute('viewBox');
+      const parts = viewBox ? viewBox.split(' ').map(Number) : [0, 0, img.width, img.height];
+      const svgWidth = parts[2];
+      const svgHeight = parts[3];
+
+      // Scale up for better resolution (4x)
+      const scale = 4;
+      canvas.width = svgWidth * scale;
+      canvas.height = svgHeight * scale;
+
+      // Fill with dark background to match pane
+      ctx.fillStyle = '#0a1520';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw scaled
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0, svgWidth, svgHeight);
       URL.revokeObjectURL(url);
 
       // Download
@@ -226,8 +258,8 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
     rankdir: direction,
     nodesep: 60,  // increased from 40 to prevent overlap
     ranksep: 80,  // increased from 60 for more vertical space
-    marginx: 20,
-    marginy: 20,
+    marginx: 10,  // reduced margins
+    marginy: 10,
   });
   g.setDefaultEdgeLabel(() => ({}));
 
@@ -304,17 +336,35 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
     });
   });
 
-  // Calculate viewBox
-  const graphData = g.graph();
-  const vbW = (graphData.width || 400) + 40;
-  const vbH = (graphData.height || 300) + 40;
+  // Calculate viewBox — include both nodes and edge points
+  const allX: number[] = [];
+  const allY: number[] = [];
+
+  layoutNodes.forEach(n => {
+    allX.push(n.x - n.w / 2, n.x + n.w / 2);
+    allY.push(n.y - n.h / 2, n.y + n.h / 2);
+  });
+
+  layoutEdges.forEach(e => {
+    e.points.forEach(p => {
+      allX.push(p.x);
+      allY.push(p.y);
+    });
+  });
+
+  const minX = Math.min(...allX);
+  const maxX = Math.max(...allX);
+  const minY = Math.min(...allY);
+  const maxY = Math.max(...allY);
+  const vbW = maxX - minX + 20;
+  const vbH = maxY - minY + 20;
 
   return (
     <section className="flow">
       <svg
         ref={svgRef}
         className="flow-svg"
-        viewBox={`0 0 ${vbW} ${vbH}`}
+        viewBox={`${minX - 10} ${minY - 10} ${vbW} ${vbH}`}
         role="img"
         aria-label={`Flow diagram: ${layoutNodes.length} nodes, ${layoutEdges.length} edges`}
         preserveAspectRatio="xMidYMid meet"
@@ -388,13 +438,13 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
             {n.state === 'done' ? (
               <g className="flow-node-check" aria-label="done">
                 <circle cx={n.x + n.w / 2} cy={n.y - n.h / 2} r={9} />
-                <text x={n.x + n.w / 2} y={n.y - n.h / 2} textAnchor="middle" dominantBaseline="central">✓</text>
+                <text x={n.x + n.w / 2} y={n.y - n.h / 2 - 1} textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700">✓</text>
               </g>
             ) : null}
             {n.state === 'error' ? (
               <g className="flow-node-error" aria-label="error">
                 <circle cx={n.x + n.w / 2} cy={n.y - n.h / 2} r={9} />
-                <text x={n.x + n.w / 2} y={n.y - n.h / 2} textAnchor="middle" dominantBaseline="central">!</text>
+                <text x={n.x + n.w / 2} y={n.y - n.h / 2 - 1} textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700">!</text>
               </g>
             ) : null}
           </g>
