@@ -825,7 +825,7 @@ body {
 
 .flow-node-label {
   fill: var(--ink);
-  font-size: 11px;
+  font-size: 16px;
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
 }
 
@@ -846,6 +846,10 @@ body {
 
 .flow-node[data-state='done'] {
   opacity: 0.85;
+}
+
+.flow-node[data-state='done'] .flow-node-box {
+  stroke: #3ddc84;
 }
 
 /* Check / error badges pinned to the node's top-right corner. */
@@ -881,7 +885,6 @@ body {
    All edges are dashed per user preference. */
 .flow-edge {
   fill: none;
-  stroke: var(--squid-accent-dim);
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
 }
