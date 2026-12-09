@@ -41,7 +41,7 @@ SVG_EXTS = {'.svg'}
 # instead of rendering an UNKNOWN SPEC card in the pane.
 KNOWN_TYPES = {
     'chart', 'code', 'svg', 'html', 'flow', 'gauge', 'media',
-    'notification', 'progress', 'status', 'stats', 'timeline',
+    'notification', 'progress', 'status', 'stats', 'timeline', 'question',
 }
 
 # Common mix-ups → helpful suggestions. Values are registered types or prop
