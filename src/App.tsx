@@ -3,7 +3,7 @@ import { useSpecSocket } from './useSpecSocket';
 import { SpecRenderer } from './components/SpecRenderer';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { PixelSquid } from './components/PixelSquid';
-import { UploadStrip } from './components/UploadStrip';
+import { UploadStrip, AttachMenu } from './components/UploadStrip';
 
 // Voice gateway — the pane talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
@@ -265,10 +265,18 @@ function App() {
   // {"cmd":"stream_result"} push and is shown on the pane itself.
   const [streaming, setStreaming] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
+  // Mobile: tapping "+" opens the Camera/Photo/Files popover instead of the
+  // strip directly. The strip's hidden inputs are reached through this ref.
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const openersRef = useRef<{ camera: () => void; gallery: () => void } | null>(null);
   // Upload state shared with UploadStrip: micUp waits for in-flight uploads
   // (bounded) before sending stream_stop, so sponge finds the files in the
   // inbox when it processes the WAV.
   const uploadsPendingRef = useRef<Set<string>>(new Set());
+  // Server-assigned ids of files uploaded for the CURRENT capture. Sent
+  // with stream_stop so sponge attaches only these — never sweeps the
+  // whole inbox (leftovers from other devices/sessions used to collide).
+  const uploadedIdsRef = useRef<Set<string>>(new Set());
   const micStreamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const micNodeRef = useRef<ScriptProcessorNode | null>(null);
@@ -410,16 +418,29 @@ function App() {
     }
     buzz([20, 40, 20]);
     stopMicStream();
-    // Wait for in-flight file uploads to settle (bounded, 5 s max) before
-    // telling the gateway the stream is done — sponge then finds every
-    // upload-* already in its inbox when it processes the WAV. Once the
-    // files are sent, the upload strip closes itself (files are consumed).
+    // Wait for in-flight file uploads to settle (bounded, 5 s max), then
+    // tell the gateway the stream is done WITH the exact ids of this
+    // capture's files — sponge attaches only those, never sweeps the
+    // whole inbox (fixes leftovers/cross-device collisions).
     waitForUploads(() => {
-      voiceSend({ cmd: 'stream_stop' });
-      if (uploadsPendingRef.current.size === 0 && attachOpen) {
-        // Give the user a beat to see the ✓ on the chips, then close.
-        setTimeout(() => setAttachOpen(false), 800);
-      }
+      // Send stream_stop with the attachment ids. The gateway replies with
+      // {ok, detail} — we only close the strip when audio was actually
+      // captured (ok + "wav dropped"), not on a mistap or empty stream.
+      const onReply = (ev: MessageEvent) => {
+        try {
+          const d = JSON.parse(ev.data as string);
+          if (d.cmd === 'stream_stop') {
+            voiceWsRef.current?.removeEventListener('message', onReply);
+            if (d.ok && attachOpen) {
+              // Give the user a beat to see the ✓ on the chips, then close.
+              setTimeout(() => setAttachOpen(false), 800);
+            }
+          }
+        } catch { /* ignore */ }
+      };
+      voiceWsRef.current?.addEventListener('message', onReply);
+      voiceSend({ cmd: 'stream_stop', attachments: [...uploadedIdsRef.current] });
+      uploadedIdsRef.current.clear();
     });
   }
 
@@ -535,10 +556,30 @@ function App() {
           <PixelSquid />
         )}
       </main>
+      {/* Mobile attach menu: popover above the nav when "+" is tapped on
+          touch. Picks camera/gallery → fires the strip's hidden inputs. */}
+      {attachMenuOpen && (
+        <div className="attach-menu-backdrop" onClick={() => setAttachMenuOpen(false)}>
+        <AttachMenu
+          onPick={kind => {
+            // Ensure the strip is mounted so its hidden inputs exist.
+            setAttachOpen(true);
+            // Defer one tick so the inputs are in the DOM, then fire.
+            setTimeout(() => {
+              if (kind === 'camera') openersRef.current?.camera();
+              else openersRef.current?.gallery();
+            }, 0);
+          }}
+          onClose={() => setAttachMenuOpen(false)}
+        />
+        </div>
+      )}
       {attachOpen && (
         <UploadStrip
           onClose={() => setAttachOpen(false)}
           pendingRef={uploadsPendingRef}
+          uploadedIdsRef={uploadedIdsRef}
+          registerOpeners={o => { openersRef.current = o; }}
         />
       )}
       <footer className="nav-space">
@@ -580,14 +621,21 @@ function App() {
             <path d="M12 18v3" />
           </svg>
         </button>
-        {/* Attach stub (task 1.2/1.3) — opens the upload strip (+ camera
-            picker live inside it). Standard "+" affordance, quiet brown. */}
+        {/* Attach "+" — on touch devices opens the Camera/Photo/Files
+            popover; on desktop toggles the upload strip directly. */}
         <button
           className="nav-fab attach"
           type="button"
           aria-label="Attach a file"
           title="Attach a file"
-          onClick={() => setAttachOpen(o => !o)}
+          onClick={() => {
+            const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+            if (touch) {
+              setAttachMenuOpen(o => !o);
+            } else {
+              setAttachOpen(o => !o);
+            }
+          }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 5v14" />

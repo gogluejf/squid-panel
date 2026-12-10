@@ -1664,6 +1664,7 @@ body {
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, color 0.15s;
   padding: 0 12px;
+  text-align: center;
 }
 
 .upload-drop.drag-over {
@@ -1693,6 +1694,18 @@ body {
   gap: 8px;
   overflow-x: auto;
   max-width: 45%;
+}
+
+/* Mobile: chips row + ✕ on the right, vertically centered */
+@media (hover: none) and (pointer: coarse) {
+  .upload-pending {
+    max-width: none;
+    flex: 1;
+    min-width: 0;
+  }
+  .upload-close {
+    margin-left: auto;
+  }
 }
 
 .upload-chip {
@@ -1764,9 +1777,12 @@ body {
 
 /* Responsive split:
    • Touch devices (coarse pointer) → menu + camera/photo items visible
-   • Desktop (fine pointer)         → "Files" button, no camera/photo    */
+   • Desktop (fine pointer)         → "Files" button, no camera/photo
+   Desktop-only elements carry NO base display rule: each keeps its own
+   display (div → block, .upload-drop → flex, buttons → inline-flex).
+   A blanket `.desktop-only { display: block }` would clobber .upload-drop's
+   flex layout and pin its label to the top. */
 .upload-menu-wrap { display: none; }
-.desktop-only { display: block; }
 
 @media (hover: none) and (pointer: coarse) {
   .upload-menu-wrap { display: block; }
@@ -1795,4 +1811,100 @@ body {
 
 .upload-chip.chip-error {
   border-color: rgba(232, 160, 160, 0.5);
+}
+
+/* ── Mobile attach menu (popover above nav) ───────────────────────────────
+   Bigger targets, inline SVG icons, no emoji. Shown on touch devices when
+   the "+" FAB is tapped. */
+
+.attach-menu {
+  position: fixed;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(23, 24, 31, 0.98);
+  border: 1px solid rgba(196, 176, 150, 0.35);
+  border-radius: 14px;
+  padding: 10px;
+  z-index: 30;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  animation: attach-menu-in 0.18s ease-out;
+  min-width: 180px;
+}
+
+/* Menu entrance: fade + rise ONLY. The shared upload-slide-in keyframes
+   animate `transform: translateY(...)` which would wipe this menu's
+   translateX(-50%) centering mid-animation — the "appears left then jumps
+   center" bug. */
+@keyframes attach-menu-in {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.attach-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: none;
+  border: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  padding: 12px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.attach-menu-item:hover {
+  background: rgba(196, 176, 150, 0.12);
+}
+
+.attach-menu-item .menu-icon {
+  width: 22px;
+  height: 22px;
+  stroke: #c4b096;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+/* Files button icon (desktop strip) */
+.upload-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.upload-file-btn .menu-icon {
+  width: 18px;
+  height: 18px;
+  stroke: #c4b096;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Mobile: hide the desktop-only drop zone + Files button; the strip only
+   shows chips + close. The menu (above) handles camera/photo/files. */
+@media (hover: none) and (pointer: coarse) {
+  .upload-strip .desktop-only {
+    display: none;
+  }
+}
+
+/* Invisible full-screen backdrop behind the mobile attach menu: any tap
+   outside the popover lands here and closes it. */
+.attach-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: transparent;
 }

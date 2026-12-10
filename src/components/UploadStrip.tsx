@@ -1,20 +1,24 @@
-// UploadStrip — the attach bar that slides in above the nav when the user
-// taps "+" in the FAB row.
+// UploadStrip — the attach bar that slides in above the nav.
 //
-// Responsive by CSS, not device sniffing:
-//   • Desktop  → one "Files" button + a big dashed drop zone.
-//   • Touch    → a small popover menu: Camera / Photo / Files, plus the
-//                dashed drop zone (drag-drop still works on touch laptops).
-// The trick: a single hidden <input capture accept="image/*"> opens the
-// camera on mobile and the file browser on desktop, so no user-agent
-// detection is needed for the core behaviour.
+// Two modes, decided by CSS pointer type (no device sniffing):
 //
-// Files are uploaded immediately on selection (POST /upload → sponge inbox
-// as upload-<uuid>.<ext>). Chip states: uploading → uploaded ✓ / error ⚠.
+//   Desktop (fine pointer):
+//     • "Files" button + a big dashed drop zone (drag & drop).
+//     • Chips appear below once files are added.
+//
+//   Mobile (coarse pointer):
+//     • Tapping "+" in the nav opens a popover menu: Camera / Photo / Files
+//       (inline SVG icons, no emoji). No drop zone — touch devices don't
+//       drag & drop.
+//     • The strip itself only shows chips (once files exist) + a close ✕.
+//     • The menu is rendered by App above the strip (see NavAttachMenu).
+//
+// Files upload immediately on selection (POST /upload → sponge inbox as
+// upload-<uuid>.<ext>). Chip states: uploading → uploaded ✓ / error ↻.
 // The ✕ on an uploaded chip DELETEs it from the inbox; on a pending chip
 // it just removes it locally.
 
-import { useRef, useState, type ReactNode, useImperativeHandle, forwardRef } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 const UPLOAD_URL = 'http://localhost:9377/upload';
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB, mirrored server-side
@@ -63,6 +67,27 @@ const ICON_PATHS: Record<FileIcon, ReactNode> = {
   file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>,
 };
 
+// ── action icons (menu items) — same stroke style, no emoji ──────────────
+const CameraIcon = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="menu-icon">
+    <path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5L14.5 4z" />
+    <circle cx="12" cy="13" r="4" />
+  </svg>
+);
+const PhotoIcon = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="menu-icon">
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <circle cx="9" cy="9" r="2" />
+    <path d="M21 15l-5-5L5 21" />
+  </svg>
+);
+const FilesIcon = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="menu-icon">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <path d="M14 2v6h6" />
+  </svg>
+);
+
 async function uploadFile(file: File): Promise<{ id: string; filename: string }> {
   const form = new FormData();
   form.append('file', file);
@@ -79,22 +104,32 @@ async function deleteUpload(id: string): Promise<void> {
   await fetch(`${UPLOAD_URL}/${id}`, { method: 'DELETE' });
 }
 
-export interface UploadStripHandle {
-  addFiles: (files: FileList | File[]) => void;
-}
-
-export const UploadStrip = forwardRef<UploadStripHandle, {
+interface UploadStripProps {
   onClose: () => void;
   /** Shared with App: ids of in-flight uploads. micUp waits on this. */
   pendingRef: React.RefObject<Set<string>>;
-  /** Files dropped globally while the strip was closed — added on mount. */
-  initialFiles?: FileList | File[] | null;
-}>(function UploadStrip({ onClose, pendingRef, initialFiles }, ref) {
+  /** Shared with App: server ids of completed uploads for the current
+   *  capture — sent with stream_stop so sponge attaches ONLY these. */
+  uploadedIdsRef: React.RefObject<Set<string>>;
+  /** Exposed so App's "+" menu can trigger the hidden file inputs. */
+  registerOpeners?: (openers: { camera: () => void; gallery: () => void }) => void;
+}
+
+export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpeners }: UploadStripProps) {
   const [files, setFiles] = useState<PendingFile[]>([]);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const galleryRef = useRef<HTMLInputElement | null>(null);
+
+  // Hand the openers up to App so the nav "+" menu can fire them.
+  const openedRef = useRef(false);
+  if (!openedRef.current && registerOpeners) {
+    openedRef.current = true;
+    registerOpeners({
+      camera: () => cameraRef.current?.click(),
+      gallery: () => galleryRef.current?.click(),
+    });
+  }
 
   // Fire-and-forget upload for one file; updates chip state when done.
   function startUpload(entry: PendingFile) {
@@ -102,6 +137,7 @@ export const UploadStrip = forwardRef<UploadStripHandle, {
     uploadFile(entry.file)
       .then(result => {
         pendingRef.current?.delete(entry.id);
+        uploadedIdsRef.current?.add(result.id);
         setFiles(p => p.map(f => f.id === entry.id
           ? { ...f, state: 'uploaded', serverId: result.id, error: null }
           : f));
@@ -132,17 +168,6 @@ export const UploadStrip = forwardRef<UploadStripHandle, {
     if (next.length) setFiles(p => [...p, ...next]);
   }
 
-  // Expose addFiles so App can forward globally-dropped files.
-  useImperativeHandle(ref, () => ({ addFiles }));
-
-  // Files dropped while the strip was closed: add them once on mount.
-  const initialRef = useRef(false);
-  if (initialFiles && !initialRef.current) {
-    initialRef.current = true;
-    // Defer to avoid setState during render.
-    setTimeout(() => addFiles(initialFiles), 0);
-  }
-
   function remove(id: string) {
     setFiles(p => {
       const hit = p.find(x => x.id === id);
@@ -163,62 +188,20 @@ export const UploadStrip = forwardRef<UploadStripHandle, {
 
   return (
     <div className="upload-strip">
-      {/* ── menu (touch only — CSS hides it on desktop) ─────────────────── */}
-      <div className="upload-actions">
-        <div className="upload-menu-wrap">
-          <button
-            className="upload-menu-btn"
-            type="button"
-            aria-label="Add attachment"
-            onClick={() => setMenuOpen(o => !o)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
-          {menuOpen && (
-            <div className="upload-menu" role="menu">
-              {/* Camera: hidden on desktop via CSS — capture is ignored there */}
-              <button
-                type="button"
-                role="menuitem"
-                className="upload-menu-item upload-only"
-                onClick={() => { setMenuOpen(false); cameraRef.current?.click(); }}
-              >
-                📷 Camera
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="upload-menu-item upload-only"
-                onClick={() => { setMenuOpen(false); galleryRef.current?.click(); }}
-              >
-                🖼 Photo
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="upload-menu-item"
-                onClick={() => { setMenuOpen(false); galleryRef.current?.click(); }}
-              >
-                📁 Files
-              </button>
-            </div>
-          )}
-        </div>
-        {/* Desktop: plain file button, always visible */}
+      {/* ── desktop only: Files button + dashed drop zone ───────────────── */}
+      <div className="upload-actions desktop-only">
         <button
           type="button"
-          className="upload-file-btn desktop-only"
+          className="upload-file-btn"
           onClick={() => galleryRef.current?.click()}
         >
-          📁 Files
+          {FilesIcon}
+          Files
         </button>
       </div>
 
-      {/* ── drop zone: dashed, same pale-brown family as the FAB ─────────── */}
       <div
-        className={`upload-drop${dragOver ? ' drag-over' : ''}`}
+        className={`upload-drop desktop-only${dragOver ? ' drag-over' : ''}`}
         role="button"
         tabIndex={0}
         aria-label="Drop zone — drop images here or click to browse"
@@ -252,7 +235,7 @@ export const UploadStrip = forwardRef<UploadStripHandle, {
         onChange={e => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }}
       />
 
-      {/* ── chips: thumbnail/icon + state badge + ✕ ─────────────────────── */}
+      {/* ── chips: thumbnail/icon + state badge + ✕ (both modes) ────────── */}
       {files.length > 0 && (
         <div className="upload-pending">
           {files.map(f => (
@@ -313,4 +296,32 @@ export const UploadStrip = forwardRef<UploadStripHandle, {
       </button>
     </div>
   );
-});
+}
+
+// ── Mobile attach menu (popover above the nav) ───────────────────────────
+// Rendered by App when "+" is tapped on a touch device. Camera / Photo /
+// Files as inline SVG items — bigger targets, no emoji.
+export function AttachMenu({ onPick, onClose }: {
+  onPick: (kind: 'camera' | 'gallery') => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="attach-menu" role="menu">
+      <button type="button" role="menuitem" className="attach-menu-item"
+        onClick={() => { onPick('camera'); onClose(); }}>
+        {CameraIcon}
+        Camera
+      </button>
+      <button type="button" role="menuitem" className="attach-menu-item"
+        onClick={() => { onPick('gallery'); onClose(); }}>
+        {PhotoIcon}
+        Photo
+      </button>
+      <button type="button" role="menuitem" className="attach-menu-item"
+        onClick={() => { onPick('gallery'); onClose(); }}>
+        {FilesIcon}
+        Files
+      </button>
+    </div>
+  );
+}
