@@ -9,15 +9,25 @@
 // camera on mobile and the file browser on desktop, so no user-agent
 // detection is needed for the core behaviour.
 //
-// Files land in a local pending list with ✕ chips; actual upload (POST
-// /upload → sponge inbox) comes in task 1.1/1.2.
+// Files are uploaded immediately on selection (POST /upload → sponge inbox
+// as upload-<uuid>.<ext>). Chip states: uploading → uploaded ✓ / error ⚠.
+// The ✕ on an uploaded chip DELETEs it from the inbox; on a pending chip
+// it just removes it locally.
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, useImperativeHandle, forwardRef } from 'react';
+
+const UPLOAD_URL = 'http://localhost:9377/upload';
+const MAX_SIZE = 10 * 1024 * 1024; // 10 MB, mirrored server-side
+
+type ChipState = 'uploading' | 'uploaded' | 'error';
 
 interface PendingFile {
-  id: string;
+  id: string;          // local id
   file: File;
-  url: string | null; // object URL for image thumbnails
+  url: string | null;  // object URL for image thumbnails
+  state: ChipState;
+  serverId: string | null; // uuid assigned by the server once uploaded
+  error: string | null;
 }
 
 let counter = 0;
@@ -53,36 +63,101 @@ const ICON_PATHS: Record<FileIcon, ReactNode> = {
   file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>,
 };
 
-export function UploadStrip({ onClose }: { onClose: () => void }) {
-  const [pending, setPending] = useState<PendingFile[]>([]);
+async function uploadFile(file: File): Promise<{ id: string; filename: string }> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(UPLOAD_URL, { method: 'POST', body: form });
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try { detail = (await res.json()).error ?? detail; } catch { /* keep default */ }
+    throw new Error(detail);
+  }
+  return res.json();
+}
+
+async function deleteUpload(id: string): Promise<void> {
+  await fetch(`${UPLOAD_URL}/${id}`, { method: 'DELETE' });
+}
+
+export interface UploadStripHandle {
+  addFiles: (files: FileList | File[]) => void;
+}
+
+export const UploadStrip = forwardRef<UploadStripHandle, {
+  onClose: () => void;
+  /** Shared with App: ids of in-flight uploads. micUp waits on this. */
+  pendingRef: React.RefObject<Set<string>>;
+  /** Files dropped globally while the strip was closed — added on mount. */
+  initialFiles?: FileList | File[] | null;
+}>(function UploadStrip({ onClose, pendingRef, initialFiles }, ref) {
+  const [files, setFiles] = useState<PendingFile[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const galleryRef = useRef<HTMLInputElement | null>(null);
 
-  function addFiles(files: FileList | File[]) {
-    setError(null);
+  // Fire-and-forget upload for one file; updates chip state when done.
+  function startUpload(entry: PendingFile) {
+    pendingRef.current?.add(entry.id);
+    uploadFile(entry.file)
+      .then(result => {
+        pendingRef.current?.delete(entry.id);
+        setFiles(p => p.map(f => f.id === entry.id
+          ? { ...f, state: 'uploaded', serverId: result.id, error: null }
+          : f));
+      })
+      .catch(err => {
+        pendingRef.current?.delete(entry.id);
+        setFiles(p => p.map(f => f.id === entry.id
+          ? { ...f, state: 'error', error: String(err.message ?? err) }
+          : f));
+      });
+  }
+
+  function addFiles(fileList: FileList | File[]) {
     const next: PendingFile[] = [];
-    for (const file of Array.from(files)) {
-      if (file.size > 10 * 1024 * 1024) {
-        setError(`"${file.name}" exceeds 10 MB`);
-        continue;
-      }
-      next.push({
+    for (const file of Array.from(fileList)) {
+      if (file.size > MAX_SIZE) continue; // oversize files are simply skipped
+      const entry: PendingFile = {
         id: `f${++counter}`,
         file,
         url: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
-      });
+        state: 'uploading',
+        serverId: null,
+        error: null,
+      };
+      next.push(entry);
+      startUpload(entry); // upload immediately on selection
     }
-    if (next.length) setPending(p => [...p, ...next]);
+    if (next.length) setFiles(p => [...p, ...next]);
+  }
+
+  // Expose addFiles so App can forward globally-dropped files.
+  useImperativeHandle(ref, () => ({ addFiles }));
+
+  // Files dropped while the strip was closed: add them once on mount.
+  const initialRef = useRef(false);
+  if (initialFiles && !initialRef.current) {
+    initialRef.current = true;
+    // Defer to avoid setState during render.
+    setTimeout(() => addFiles(initialFiles), 0);
   }
 
   function remove(id: string) {
-    setPending(p => {
+    setFiles(p => {
       const hit = p.find(x => x.id === id);
       if (hit?.url) URL.revokeObjectURL(hit.url);
+      // Already uploaded → delete from the inbox too (best effort).
+      if (hit?.serverId) deleteUpload(hit.serverId).catch(() => {});
       return p.filter(x => x.id !== id);
+    });
+  }
+
+  function retry(id: string) {
+    setFiles(p => {
+      const hit = p.find(x => x.id === id);
+      if (hit) startUpload({ ...hit, state: 'uploading', error: null });
+      return p.map(f => f.id === id ? { ...f, state: 'uploading', error: null } : f);
     });
   }
 
@@ -120,7 +195,6 @@ export function UploadStrip({ onClose }: { onClose: () => void }) {
               >
                 🖼 Photo
               </button>
-              {/* "Photo" (gallery/picker) is the same word in EN/FR */}
               <button
                 type="button"
                 role="menuitem"
@@ -158,7 +232,7 @@ export function UploadStrip({ onClose }: { onClose: () => void }) {
           if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
         }}
       >
-        {dragOver ? 'Drop to add' : 'Drag & drop images here'}
+        {dragOver ? 'Drop to add' : 'Drag & drop files here'}
       </div>
 
       {/* ── hidden inputs: capture+accept → camera on mobile, browser on PC */}
@@ -178,23 +252,39 @@ export function UploadStrip({ onClose }: { onClose: () => void }) {
         onChange={e => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }}
       />
 
-      {/* ── pending chips: thumbnail + ✕ ────────────────────────────────── */}
-      {pending.length > 0 && (
+      {/* ── chips: thumbnail/icon + state badge + ✕ ─────────────────────── */}
+      {files.length > 0 && (
         <div className="upload-pending">
-          {pending.map(p => (
-            <div key={p.id} className="upload-chip" title={p.file.name}>
-              {p.url
-                ? <img src={p.url} alt={p.file.name} />
+          {files.map(f => (
+            <div
+              key={f.id}
+              className={`upload-chip${f.state === 'error' ? ' chip-error' : ''}`}
+              title={f.state === 'error' ? (f.error ?? 'upload failed') : f.file.name}
+            >
+              {f.url
+                ? <img src={f.url} alt={f.file.name} />
                 : (
                   <svg className="upload-chip-icon" viewBox="0 0 24 24" aria-hidden="true">
-                    {ICON_PATHS[iconFor(p.file)]}
+                    {ICON_PATHS[iconFor(f.file)]}
                   </svg>
                 )}
-              <span className="upload-chip-name">{p.file.name}</span>
+              <span className="upload-chip-name">{f.file.name}</span>
+              {f.state === 'uploading' && <span className="chip-state chip-uploading">⏳</span>}
+              {f.state === 'uploaded' && <span className="chip-state chip-done">✓</span>}
+              {f.state === 'error' && (
+                <button
+                  type="button"
+                  className="chip-state chip-retry"
+                  aria-label={`Retry upload of ${f.file.name}`}
+                  onClick={() => retry(f.id)}
+                >
+                  ↻
+                </button>
+              )}
               <button
                 type="button"
-                aria-label={`Remove ${p.file.name}`}
-                onClick={() => remove(p.id)}
+                aria-label={`Remove ${f.file.name}`}
+                onClick={() => remove(f.id)}
               >
                 ✕
               </button>
@@ -203,16 +293,24 @@ export function UploadStrip({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      {error && <div className="upload-error">⚠ {error}</div>}
-
       <button
         type="button"
         className="upload-close"
         aria-label="Close upload bar"
-        onClick={onClose}
+        onClick={() => {
+          // Manual close = discard: delete every uploaded file from the
+          // inbox so nothing leaks into a future message, then clear.
+          for (const f of files) {
+            if (f.serverId) deleteUpload(f.serverId).catch(() => {});
+            if (f.url) URL.revokeObjectURL(f.url);
+          }
+          setFiles([]);
+          pendingRef.current?.clear();
+          onClose();
+        }}
       >
         ✕
       </button>
     </div>
   );
-}
+});

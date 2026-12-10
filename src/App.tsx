@@ -265,6 +265,10 @@ function App() {
   // {"cmd":"stream_result"} push and is shown on the pane itself.
   const [streaming, setStreaming] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
+  // Upload state shared with UploadStrip: micUp waits for in-flight uploads
+  // (bounded) before sending stream_stop, so sponge finds the files in the
+  // inbox when it processes the WAV.
+  const uploadsPendingRef = useRef<Set<string>>(new Set());
   const micStreamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const micNodeRef = useRef<ScriptProcessorNode | null>(null);
@@ -405,8 +409,31 @@ function App() {
       return;
     }
     buzz([20, 40, 20]);
-    voiceSend({ cmd: 'stream_stop' });
     stopMicStream();
+    // Wait for in-flight file uploads to settle (bounded, 5 s max) before
+    // telling the gateway the stream is done — sponge then finds every
+    // upload-* already in its inbox when it processes the WAV. Once the
+    // files are sent, the upload strip closes itself (files are consumed).
+    waitForUploads(() => {
+      voiceSend({ cmd: 'stream_stop' });
+      if (uploadsPendingRef.current.size === 0 && attachOpen) {
+        // Give the user a beat to see the ✓ on the chips, then close.
+        setTimeout(() => setAttachOpen(false), 800);
+      }
+    });
+  }
+
+  // Poll the shared upload set until empty or the 5 s budget expires.
+  function waitForUploads(done: () => void) {
+    const deadline = Date.now() + 5000;
+    const tick = () => {
+      if (uploadsPendingRef.current.size === 0 || Date.now() > deadline) {
+        done();
+        return;
+      }
+      setTimeout(tick, 150);
+    };
+    tick();
   }
 
   // Release anywhere ends the capture (same as the voice FAB).
@@ -422,6 +449,22 @@ function App() {
 
   // Clean up the mic if the page unloads mid-stream.
   useEffect(() => () => stopMicStream(), []);
+
+  // Global drag & drop: dragging a file over the pane opens the upload
+  // strip (feedback), but the actual drop must land IN the strip's drop
+  // zone to upload. Dropping elsewhere does nothing — prevents accidental
+  // uploads. The window-level handler only preventDefault to stop the
+  // browser navigating; it does not capture files.
+  useEffect(() => {
+    const onDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) {
+        e.preventDefault();
+        setAttachOpen(true);
+      }
+    };
+    window.addEventListener('dragover', onDragOver);
+    return () => window.removeEventListener('dragover', onDragOver);
+  }, []);
 
   // Keyboard navigation: left/right arrows to navigate specs
   useEffect(() => {
@@ -492,7 +535,12 @@ function App() {
           <PixelSquid />
         )}
       </main>
-      {attachOpen && <UploadStrip onClose={() => setAttachOpen(false)} />}
+      {attachOpen && (
+        <UploadStrip
+          onClose={() => setAttachOpen(false)}
+          pendingRef={uploadsPendingRef}
+        />
+      )}
       <footer className="nav-space">
         <button
           className="step-btn prev"

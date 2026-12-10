@@ -7,7 +7,7 @@
 
 import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { createReadStream, statSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { createReadStream, statSync, readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
 import { extname, normalize, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -171,6 +171,156 @@ const server = createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true, clients: clientCount() }));
     });
+    return;
+  }
+
+  // ── POST /upload — file upload to sponge's inbox ──────────────────────────
+  // Accepts multipart/form-data with a "file" field. Writes atomically
+  // (.part → rename) to ~/.local/state/squid-sponge/inbox/upload-<uuid>.<ext>.
+  // Max 10 MB per file. CORS enabled (pane is on :5173, server on :9377).
+  if (req.url === '/upload') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.writeHead(405, { 'Content-Type': 'text/plain' });
+      res.end('method not allowed');
+      return;
+    }
+
+    const INBOX = `${homedir()}/.local/state/squid-sponge/inbox`;
+    const CONSUMED = `${homedir()}/.local/state/squid-sponge/consumed`;
+    const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
+
+    // Ensure directories exist
+    mkdirSync(INBOX, { recursive: true });
+    mkdirSync(CONSUMED, { recursive: true });
+
+    // Parse multipart form data manually (no dependency needed for single file)
+    const contentType = req.headers['content-type'] || '';
+    const boundaryMatch = contentType.match(/boundary=([^\s;]+)/);
+    if (!boundaryMatch) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'missing boundary' }));
+      return;
+    }
+    const boundary = boundaryMatch[1];
+
+    let chunks: Buffer[] = [];
+    let totalSize = 0;
+    req.on('data', chunk => {
+      totalSize += chunk.length;
+      if (totalSize > MAX_SIZE) {
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'file too large (max 10 MB)' }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+      try {
+        const body = Buffer.concat(chunks);
+        const bodyStr = body.toString('binary');
+
+        // Find the file part between boundaries
+        const parts = bodyStr.split(`--${boundary}`);
+        let fileName = '';
+        let fileData: Buffer | null = null;
+
+        for (const part of parts) {
+          const headerEnd = part.indexOf('\r\n\r\n');
+          if (headerEnd === -1) continue;
+
+          const headers = part.substring(0, headerEnd);
+          const content = part.substring(headerEnd + 4, part.length - 2); // strip trailing \r\n
+
+          if (headers.includes('name="file"')) {
+            const filenameMatch = headers.match(/filename="([^"]+)"/);
+            fileName = filenameMatch ? filenameMatch[1] : 'upload';
+            fileData = Buffer.from(content, 'binary');
+          }
+        }
+
+        if (!fileData) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'no file found in request' }));
+          return;
+        }
+
+        // Generate UUID and determine extension
+        const id = randomUUID();
+        const ext = extname(fileName) || '.bin';
+        const finalName = `upload-${id}${ext}`;
+        const partName = `upload-${id}${ext}.part`;
+
+        const partPath = `${INBOX}/${partName}`;
+        const finalPath = `${INBOX}/${finalName}`;
+
+        // Atomic write: .part → rename
+        writeFileSync(partPath, fileData);
+        renameSync(partPath, finalPath);
+
+        console.log(`[server] uploaded: ${finalName} (${fileData.length} bytes)`);
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          ok: true,
+          id,
+          filename: finalName,
+          path: finalPath,
+          size: fileData.length,
+        }));
+      } catch (err) {
+        console.error('[server] upload error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'upload failed' }));
+      }
+    });
+    return;
+  }
+
+  // ── DELETE /upload/:id — remove an uploaded file from the inbox ──────────
+  // Only deletes files matching upload-<id>.* in the inbox (never arbitrary
+  // paths). Used by the pane's ✕ on an already-uploaded chip.
+  if (req.url?.startsWith('/upload/') && req.method === 'DELETE') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    const id = decodeURIComponent(req.url.slice('/upload/'.length));
+    // Validate: UUID shape only, no path traversal
+    if (!/^[0-9a-f-]{36}$/i.test(id)) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'invalid id' }));
+      return;
+    }
+    const INBOX = `${homedir()}/.local/state/squid-sponge/inbox`;
+    try {
+      
+      const matches = readdirSync(INBOX).filter(f => f.startsWith(`upload-${id}.`));
+      if (matches.length === 0) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'not found' }));
+        return;
+      }
+      for (const m of matches) unlinkSync(`${INBOX}/${m}`);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, deleted: matches.length }));
+    } catch {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'delete failed' }));
+    }
     return;
   }
 
