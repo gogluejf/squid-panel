@@ -33,7 +33,9 @@ export const SpecRenderer = memo(function SpecRenderer({ spec }: SpecRendererPro
     );
   }
 
-  return <Renderer {...props} />;
+  // Keep local state scoped to one spec: a new question must not inherit
+  // the previous question's answer, pending request, or error.
+  return <Renderer key={typeof record.id === 'string' ? record.id : undefined} {...props} />;
 });
 
 interface FallbackCardProps {
