@@ -431,16 +431,24 @@ function App() {
           const d = JSON.parse(ev.data as string);
           if (d.cmd === 'stream_stop') {
             voiceWsRef.current?.removeEventListener('message', onReply);
-            if (d.ok && attachOpen) {
+            // Close ONLY on a confirmed capture: the gateway explicitly
+            // says captured=true (wav written + sidecar published).
+            // captured=false (mistap / no audio) leaves the strip open.
+            if (d.ok && d.captured === true && attachOpen) {
               // Give the user a beat to see the ✓ on the chips, then close.
               setTimeout(() => setAttachOpen(false), 800);
+            }
+            // Only consume the ids when the capture SUCCEEDED. On a short
+            // press (captured=false) the ids MUST survive so the next real
+            // capture can send them — clearing here would strand the upload.
+            if (d.ok && d.captured === true) {
+              uploadedIdsRef.current.clear();
             }
           }
         } catch { /* ignore */ }
       };
       voiceWsRef.current?.addEventListener('message', onReply);
       voiceSend({ cmd: 'stream_stop', attachments: [...uploadedIdsRef.current] });
-      uploadedIdsRef.current.clear();
     });
   }
 
