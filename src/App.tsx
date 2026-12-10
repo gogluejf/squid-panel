@@ -3,6 +3,7 @@ import { useSpecSocket } from './useSpecSocket';
 import { SpecRenderer } from './components/SpecRenderer';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { PixelSquid } from './components/PixelSquid';
+import { UploadStrip } from './components/UploadStrip';
 
 // Voice gateway — the pane talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
@@ -263,6 +264,7 @@ function App() {
   // (hex transcribe) and delivers. The transcript result arrives later as a
   // {"cmd":"stream_result"} push and is shown on the pane itself.
   const [streaming, setStreaming] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
   const micStreamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const micNodeRef = useRef<ScriptProcessorNode | null>(null);
@@ -490,6 +492,7 @@ function App() {
           <PixelSquid />
         )}
       </main>
+      {attachOpen && <UploadStrip onClose={() => setAttachOpen(false)} />}
       <footer className="nav-space">
         <button
           className="step-btn prev"
@@ -527,6 +530,20 @@ function App() {
             <rect x="9" y="3" width="6" height="11" rx="3" />
             <path d="M5 11a7 7 0 0 0 14 0" />
             <path d="M12 18v3" />
+          </svg>
+        </button>
+        {/* Attach stub (task 1.2/1.3) — opens the upload strip (+ camera
+            picker live inside it). Standard "+" affordance, quiet brown. */}
+        <button
+          className="nav-fab attach"
+          type="button"
+          aria-label="Attach a file"
+          title="Attach a file"
+          onClick={() => setAttachOpen(o => !o)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14" />
+            <path d="M5 12h14" />
           </svg>
         </button>
         <button

@@ -206,6 +206,60 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
     img.src = url;
   };
 
+  const downloadSVG = () => {
+    const svg = svgRef.current;
+    if (!svg) return;
+
+    // Inject computed styles so the SVG is self-contained
+    const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    const cssText = Array.from(document.styleSheets)
+      .flatMap(sheet => {
+        try {
+          return Array.from(sheet.cssRules).map(rule => rule.cssText);
+        } catch {
+          return [];
+        }
+      })
+      .join('\n');
+    styleEl.textContent = cssText;
+    svg.insertBefore(styleEl, svg.firstChild);
+
+    // Get the viewBox to compute exact content dimensions (no wasted space)
+    const viewBox = svg.getAttribute('viewBox');
+    const parts = viewBox ? viewBox.split(' ').map(Number) : [0, 0, 800, 600];
+    const [vbX, vbY, vbW, vbH] = parts;
+
+    // Set explicit width/height so the SVG has a proper aspect ratio
+    svg.setAttribute('width', String(vbW));
+    svg.setAttribute('height', String(vbH));
+
+    // Add dark background rect matching the pane
+    const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bgRect.setAttribute('x', String(vbX));
+    bgRect.setAttribute('y', String(vbY));
+    bgRect.setAttribute('width', String(vbW));
+    bgRect.setAttribute('height', String(vbH));
+    bgRect.setAttribute('fill', '#0a1520');
+    svg.insertBefore(bgRect, svg.firstChild.nextSibling); // after style, before content
+
+    const serializer = new XMLSerializer();
+    const svgString = serializer.serializeToString(svg);
+
+    // Clean up
+    svg.removeChild(styleEl);
+    svg.removeChild(bgRect);
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+
+    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'flow-diagram.svg';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (!Array.isArray(nodes)) {
     return <InvalidNote reason="invalid spec: `nodes` must be an array" />;
   }
@@ -456,9 +510,14 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
       {skippedEdges > 0 ? (
         <p className="flow-invalid">skipped {skippedEdges} edge{skippedEdges > 1 ? 's' : ''} with missing endpoints</p>
       ) : null}
-      <button className="flow-download" onClick={downloadPNG}>
-        Download PNG
-      </button>
+      <div className="flow-download-row">
+        <button className="flow-download" onClick={downloadPNG}>
+          Download PNG
+        </button>
+        <button className="flow-download" onClick={downloadSVG}>
+          Download SVG
+        </button>
+      </div>
     </section>
   );
 }

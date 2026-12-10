@@ -211,6 +211,34 @@ body {
   animation: voice-pulse-cyan 1.2s ease-in-out infinite;
 }
 
+/* Pale-brown attach FAB (stub, tasks 1.2/1.3) — same size as the mic button,
+   deliberately quiet: low-saturation brown, no glow, no animation. */
+.nav-fab.attach {
+  width: 52px;
+  height: 52px;
+  border-color: #a08b76;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+}
+
+.nav-fab.attach svg {
+  width: 26px;
+  height: 26px;
+  stroke: #c4b096;   /* slightly lighter so the + reads on the dark FAB */
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* Hover ring: MOUSE ONLY (same phantom-glow rule as .mic). */
+@media (hover: hover) {
+  .nav-fab.attach:hover {
+    border-color: #d8c8ae;
+    box-shadow: 0 0 0 4px rgba(196, 176, 150, 0.15), 0 4px 18px rgba(0, 0, 0, 0.5);
+  }
+}
+
 /* Audio toggle button — small icon in the header, right of the ws status.
    Off = muted grey, on = green. Clicking it is the user gesture that
    unlocks the AudioContext (browser anti-noise rule). */
@@ -808,7 +836,7 @@ body {
 
 .flow-svg {
   width: 100%;
-  max-height: 320px;
+  max-height: 60vh;
   display: block;
   color: var(--squid-accent);
 }
@@ -895,8 +923,13 @@ body {
   opacity: 0.8;
 }
 
-.flow-download {
+.flow-download-row {
+  display: flex;
+  gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.flow-download {
   color: var(--squid-accent);
   font-size: 0.8rem;
   text-decoration: none;
@@ -1539,4 +1572,203 @@ body {
   color: #ff5d5d;
   font-size: 0.85rem;
   margin-top: 0.25rem;
+}
+
+/* ---- Upload strip (attach bar above the nav) --------------------------
+   Slides in when the "+" FAB is tapped. Same pale-brown family (#c4b096 /
+   #a08b76) as the attach FAB: dashed drop zone, quiet chips. Mobile gets
+   the Camera/Photo/Files popover; desktop sees only "Files" + drop zone
+   (decided by pointer type, not user-agent sniffing). */
+
+.upload-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(30, 20, 32, 0.97);
+  border-top: 1px solid rgba(196, 176, 150, 0.25);
+  animation: upload-slide-in 0.18s ease-out;
+}
+
+@keyframes upload-slide-in {
+  from { transform: translateY(12px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+/* menu button (touch) — mirrors the FAB but small */
+.upload-menu-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(23, 24, 31, 0.97);
+  border: 2px solid #a08b76;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.upload-menu-btn svg {
+  width: 20px;
+  height: 20px;
+  stroke: #c4b096;
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.upload-menu-wrap { position: relative; }
+
+.upload-menu {
+  position: absolute;
+  bottom: 48px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(23, 24, 31, 0.98);
+  border: 1px solid rgba(196, 176, 150, 0.3);
+  border-radius: 10px;
+  padding: 6px;
+  z-index: 20;
+}
+
+.upload-menu-item {
+  background: none;
+  border: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.upload-menu-item:hover { background: rgba(196, 176, 150, 0.12); }
+
+/* drop zone — dashed, same brown family, quiet until drag-over */
+.upload-drop {
+  flex: 1;
+  min-height: 52px;
+  border: 1.5px dashed rgba(196, 176, 150, 0.4);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  padding: 0 12px;
+}
+
+.upload-drop.drag-over {
+  border-color: #c4b096;
+  border-style: solid;
+  background: rgba(196, 176, 150, 0.08);
+  color: #c4b096;
+}
+
+.upload-file-btn {
+  background: none;
+  border: 1.5px solid rgba(196, 176, 150, 0.5);
+  border-radius: 8px;
+  color: #c4b096;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 8px 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.upload-file-btn:hover { background: rgba(196, 176, 150, 0.1); }
+
+/* pending chips */
+.upload-pending {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  max-width: 45%;
+}
+
+.upload-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(23, 24, 31, 0.97);
+  border: 1px solid rgba(196, 176, 150, 0.3);
+  border-radius: 8px;
+  padding: 4px 6px;
+  flex-shrink: 0;
+}
+
+.upload-chip img {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.upload-chip-icon {
+  width: 22px;
+  height: 22px;
+  stroke: #c4b096;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.upload-chip-name {
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  color: var(--ink-dim);
+}
+
+.upload-chip button {
+  background: none;
+  border: none;
+  color: var(--ink-dim);
+  cursor: pointer;
+  font-size: 0.75rem;
+  padding: 2px 4px;
+}
+
+.upload-chip button:hover { color: var(--ink); }
+
+.upload-error {
+  color: #e88;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.upload-close {
+  background: none;
+  border: none;
+  color: var(--ink-dim);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 6px;
+  flex-shrink: 0;
+}
+
+.upload-close:hover { color: var(--ink); }
+
+/* Responsive split:
+   • Touch devices (coarse pointer) → menu + camera/photo items visible
+   • Desktop (fine pointer)         → "Files" button, no camera/photo    */
+.upload-menu-wrap { display: none; }
+.desktop-only { display: block; }
+
+@media (hover: none) and (pointer: coarse) {
+  .upload-menu-wrap { display: block; }
+  .desktop-only { display: none; }
 }
