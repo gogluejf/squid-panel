@@ -1,7 +1,7 @@
 // Html — renders HTML content inside a sandboxed iframe. Two modes:
 //
 // 1. Inline HTML (srcDoc): the `html` prop contains the full HTML document.
-//    The iframe is origin-isolated: no access to the pane's DOM, cookies, or
+//    The iframe is origin-isolated: no access to the panel's DOM, cookies, or
 //    storage. Scripts run (interactive pages work) but styles can't leak.
 //
 // 2. External URL (src): the `src` prop is a URL to load in the iframe.

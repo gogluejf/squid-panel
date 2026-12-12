@@ -1,6 +1,6 @@
 // VoiceOverlay — full-screen mic feedback while the mic button is held.
 //
-// The whole pane dims + blurs behind a dark veil; in the centre a neon-blue
+// The whole panel dims + blurs behind a dark veil; in the centre a neon-blue
 // electric waveform ripples across the screen, driven by the REAL mic level
 // (a smoothed RMS + transient peak from the live analyser). Amplitude and
 // glow scale with how loud you are, so a flat line means the mic is silent.

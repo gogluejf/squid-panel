@@ -112,14 +112,15 @@ interface UploadStripProps {
    *  capture — sent with stream_stop so sponge attaches ONLY these. */
   uploadedIdsRef: React.RefObject<Set<string>>;
   /** Exposed so App's "+" menu can trigger the hidden file inputs. */
-  registerOpeners?: (openers: { camera: () => void; gallery: () => void }) => void;
+  registerOpeners?: (openers: { camera: () => void; photo: () => void; files: () => void }) => void;
 }
 
 export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpeners }: UploadStripProps) {
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const cameraRef = useRef<HTMLInputElement | null>(null);
-  const galleryRef = useRef<HTMLInputElement | null>(null);
+  const photoRef = useRef<HTMLInputElement | null>(null);
+  const filesRef = useRef<HTMLInputElement | null>(null);
 
   // Hand the openers up to App so the nav "+" menu can fire them.
   const openedRef = useRef(false);
@@ -127,7 +128,8 @@ export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpene
     openedRef.current = true;
     registerOpeners({
       camera: () => cameraRef.current?.click(),
-      gallery: () => galleryRef.current?.click(),
+      photo: () => photoRef.current?.click(),
+      files: () => filesRef.current?.click(),
     });
   }
 
@@ -193,7 +195,7 @@ export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpene
         <button
           type="button"
           className="upload-file-btn"
-          onClick={() => galleryRef.current?.click()}
+          onClick={() => filesRef.current?.click()}
         >
           {FilesIcon}
           Files
@@ -205,8 +207,8 @@ export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpene
         role="button"
         tabIndex={0}
         aria-label="Drop zone — drop images here or click to browse"
-        onClick={() => galleryRef.current?.click()}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') galleryRef.current?.click(); }}
+        onClick={() => filesRef.current?.click()}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') filesRef.current?.click(); }}
         onDragOver={e => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={e => {
@@ -218,7 +220,10 @@ export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpene
         {dragOver ? 'Drop to add' : 'Drag & drop files here'}
       </div>
 
-      {/* ── hidden inputs: capture+accept → camera on mobile, browser on PC */}
+      {/* ── hidden inputs: each menu item gets its OWN capture intent so
+             Android goes straight to the right source instead of showing
+             its generic Camera/Video/Files chooser. ─────────────────── */}
+      {/* Camera: straight to the rear camera, photo only */}
       <input
         ref={cameraRef}
         type="file"
@@ -227,8 +232,18 @@ export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpene
         hidden
         onChange={e => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }}
       />
+      {/* Photo: NO capture intent → opens the gallery/photo picker
+             (Google Photos etc.), filtered to images. */}
       <input
-        ref={galleryRef}
+        ref={photoRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={e => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }}
+      />
+      {/* Files: no capture intent → straight to the file picker */}
+      <input
+        ref={filesRef}
         type="file"
         multiple
         hidden
@@ -302,7 +317,7 @@ export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpene
 // Rendered by App when "+" is tapped on a touch device. Camera / Photo /
 // Files as inline SVG items — bigger targets, no emoji.
 export function AttachMenu({ onPick, onClose }: {
-  onPick: (kind: 'camera' | 'gallery') => void;
+  onPick: (kind: 'camera' | 'photo' | 'files') => void;
   onClose: () => void;
 }) {
   return (
@@ -313,12 +328,12 @@ export function AttachMenu({ onPick, onClose }: {
         Camera
       </button>
       <button type="button" role="menuitem" className="attach-menu-item"
-        onClick={() => { onPick('gallery'); onClose(); }}>
+        onClick={() => { onPick('photo'); onClose(); }}>
         {PhotoIcon}
         Photo
       </button>
       <button type="button" role="menuitem" className="attach-menu-item"
-        onClick={() => { onPick('gallery'); onClose(); }}>
+        onClick={() => { onPick('files'); onClose(); }}>
         {FilesIcon}
         Files
       </button>

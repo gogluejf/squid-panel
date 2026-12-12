@@ -50,7 +50,7 @@ export function Gauge({ value, max = 100, label }: GaugeProps) {
     !Number.isFinite(max) ||
     max <= 0
   ) {
-    // Bad `max`: fall back to the default rather than failing the pane.
+    // Bad `max`: fall back to the default rather than failing the panel.
     max = 100;
   }
 

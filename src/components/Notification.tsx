@@ -8,6 +8,8 @@
 // - `ttl` is accepted but ignored (kept for backward compatibility with old
 //   specs); the notification never auto-dismisses.
 
+import { linkify } from './linkify';
+
 export interface NotificationProps {
   message: string;
   label?: string;
@@ -36,7 +38,7 @@ export function Notification({ message, label, type = 'info' }: NotificationProp
       {typeof label === 'string' && label.trim() !== '' && (
         <h3 className="notification-label">{label}</h3>
       )}
-      <p className="notification-message">{message}</p>
+      <p className="notification-message">{linkify(message)}</p>
     </section>
   );
 }

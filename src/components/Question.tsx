@@ -1,12 +1,12 @@
 // Question — an interactive question rendered as a normal centered component.
 //
 // The spec carries a question and a list of choices. Each choice has an icon
-// (emoji) and a label. The user taps one (or "Cancel") and the pane POSTs
+// (emoji) and a label. The user taps one (or "Cancel") and the panel POSTs
 // { id, answer } to the spec server's /answer endpoint, which labels the
 // answer with the full question context and delivers it to the live Squid-OS
-// TUI via `squid-os input send --source pane`.
+// TUI via `squid-os input send --source panel`.
 //
-// The server broadcasts a `question_answered` marker so every pane flips the
+// The server broadcasts a `question_answered` marker so every panel flips the
 // question to its resolved state (buttons disabled, answer shown).
 
 import { useState } from 'react';
@@ -29,7 +29,7 @@ export interface QuestionProps {
   choices: Array<QuestionChoice | string>;
   /** Optional label shown in the nav counter. */
   label?: string;
-  /** Set by the server's question_answered marker (cross-pane sync). */
+  /** Set by the server's question_answered marker (cross-panel sync). */
   answered?: string;
   cancelled?: boolean;
 }
@@ -68,7 +68,7 @@ export function Question({ id, question, choices, label, answered: answeredProp,
   const [error, setError] = useState<string | null>(null);
   const normalized = normalizeChoices(choices);
 
-  // Cross-pane sync wins over local state (the server marker is authoritative).
+  // Cross-panel sync wins over local state (the server marker is authoritative).
   const answered = localAnswered ?? (answeredProp ?? null);
   const isCancelled = answered !== null && (answered === 'cancelled' || answered === 'cancel' || cancelledProp === true);
 
@@ -89,16 +89,16 @@ export function Question({ id, question, choices, label, answered: answeredProp,
     setError(null);
     try {
       // /answer lives on the spec server (:9377), not the Vite dev server
-      // (:5173) that hosts this pane — same rewrite as the Media component.
+      // (:5173) that hosts this panel — same rewrite as the Media component.
       const specOrigin = `${window.location.protocol}//${window.location.hostname}:9377`;
       const url = `${specOrigin}/answer`;
-      console.log('pane: question answer POST', url, { id, answer });
+      console.log('panel: question answer POST', url, { id, answer });
       const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, answer }),
       });
-      console.log('pane: question answer response', resp.status);
+      console.log('panel: question answer response', resp.status);
       const data = await resp.json();
       if (!resp.ok || !data.ok) {
         setPending(false);
@@ -107,7 +107,7 @@ export function Question({ id, question, choices, label, answered: answeredProp,
       }
       setLocalAnswered(answer);
     } catch (e) {
-      console.warn('pane: question answer failed', e);
+      console.warn('panel: question answer failed', e);
       setPending(false);
       setError(e instanceof Error ? e.message : 'network error');
     }
@@ -125,8 +125,8 @@ export function Question({ id, question, choices, label, answered: answeredProp,
       {isResolved ? (
         <p className={`question-resolved${isCancelled ? ' cancelled' : ''}`}>
           {isCancelled
-            ? 'Annulée'
-            : `Répondu : ${answeredChoice ? `${answeredChoice.icon} ${answeredChoice.label}` : answered}`}
+            ? 'Cancelled'
+            : `Answered: ${answeredChoice ? `${answeredChoice.icon} ${answeredChoice.label}` : answered}`}
         </p>
       ) : (
         <>
@@ -150,7 +150,7 @@ export function Question({ id, question, choices, label, answered: answeredProp,
               onClick={() => submit('cancelled')}
             >
               <span className="question-choice-icon">✕</span>
-              <span className="question-choice-label">Annuler</span>
+              <span className="question-choice-label">Cancel</span>
             </button>
           </div>
           {error && <p className="question-error">{error}</p>}

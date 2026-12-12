@@ -19,7 +19,7 @@ const VB_H = 100;
 const PAD = 8;
 
 // Runtime guards, same pattern as Status.tsx: invalid specs render a
-// graceful note instead of crashing the pane.
+// graceful note instead of crashing the panel.
 function isNumericArray(data: unknown): data is number[] {
   return (
     Array.isArray(data) &&

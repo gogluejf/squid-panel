@@ -71,7 +71,7 @@ function CodeBody({ content, language }: { content: string; language?: string })
           setHtml(out);
         } catch (err) {
           // No grammar for this language (or highlighting failed) — plain <pre>.
-          console.warn('pane: shiki highlight failed', language, err);
+          console.warn('panel: shiki highlight failed', language, err);
           if (!cancelled) setHtml(null);
         }
       } else {

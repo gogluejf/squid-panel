@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Squid-OS Visual pane launcher: runs the Vite dev server (UI, :5173) AND the
+# Squid-OS Visual panel launcher: runs the Vite dev server (UI, :5173) AND the
 # spec WebSocket server (server/server.ts, :9377) as one systemd unit.
 # If either process exits, the wrapper exits too so systemd can restart the unit.
 set -u

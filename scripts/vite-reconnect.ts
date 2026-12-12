@@ -8,14 +8,14 @@ const reconnect = 'await waitForSuccessfulPing(protocol, hostAndPath);\n      so
 
 export function patchReconnect(code: string): string {
   if (code.split(recovery).length !== 2) {
-    throw new Error('Pane HMR reconnect patch: unsupported Vite client; review recovery code before upgrading.');
+    throw new Error('Panel HMR reconnect patch: unsupported Vite client; review recovery code before upgrading.');
   }
   return code.replace(recovery, reconnect);
 }
 
-export function preservePaneOnReconnect(): Plugin {
+export function preservePanelOnReconnect(): Plugin {
   return {
-    name: 'pane-preserve-on-hmr-reconnect',
+    name: 'panel-preserve-on-hmr-reconnect',
     apply: 'serve',
     enforce: 'post',
     transform(code, id) {

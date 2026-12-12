@@ -1,8 +1,8 @@
 // Media — single primitive for images, audio, and video. The `path` field
 // is used as-is for the element's `src`: relative paths resolve against the
-// pane origin (e.g. "/assets/foo.png" → dev-server-served file), while
+// panel origin (e.g. "/assets/foo.png" → dev-server-served file), while
 // absolute file:// URLs will NOT load in a browser (security restriction).
-// If assets live outside the pane origin, serve them (e.g. via the spec
+// If assets live outside the panel origin, serve them (e.g. via the spec
 // server) and reference them with a path-relative URL.
 //
 // File type is auto-detected from the extension (case-insensitive), after
@@ -54,7 +54,7 @@ export function Media({ path }: MediaProps) {
   }
 
   // /file?path=... URLs are served by the spec server (port 9377), not the
-  // Vite dev server (port 5173) that hosts this pane. Rewrite to the spec
+  // Vite dev server (port 5173) that hosts this panel. Rewrite to the spec
   // server's origin so the browser fetches from the right place.
   let src = path;
   if (path.startsWith('/file')) {

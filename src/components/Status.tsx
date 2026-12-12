@@ -23,6 +23,7 @@ function looksLikeSvg(icon: string): boolean {
 }
 
 import { sanitizeHtml } from './sanitize';
+import { linkify } from './linkify';
 
 function renderIcon(icon: string) {
   if (typeof icon === 'string' && looksLikeSvg(icon)) {
@@ -62,7 +63,7 @@ export function Status({ rows }: StatusProps) {
           <div key={i} className="status-row" data-state={row.state as StatusRow['state']}>
             {renderIcon(typeof row.icon === 'string' ? row.icon : '')}
             <span className="status-label">
-              {typeof row.label === 'string' ? row.label : ''}
+              {typeof row.label === 'string' ? linkify(row.label) : ''}
             </span>
           </div>
         );

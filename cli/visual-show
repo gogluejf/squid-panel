@@ -6,7 +6,7 @@ Usage:
     echo '<json>' | visual-show -
     visual-show --file ~/Downloads/ski-cat.png        # show a media file
     visual-show --file ~/path/to/notes.md --format markdown   # show a text file
-    visual-show --flush                               # clear the pane
+    visual-show --flush                               # clear the panel
 
 Port resolution: --port flag > $SQUID_VISUAL_PORT > 9377.
 Media root on the server: $SQUID_VISUAL_MEDIA (default <repo>/media).
@@ -38,7 +38,7 @@ SVG_EXTS = {'.svg'}
 # Mirrors src/components/registry.tsx — keep in sync. The CLI refuses to send
 # a spec whose `type` is not a registered renderer, so typos (e.g. writing a
 # notification style like "success" into the type field) fail loudly here
-# instead of rendering an UNKNOWN SPEC card in the pane.
+# instead of rendering an UNKNOWN SPEC card in the panel.
 KNOWN_TYPES = {
     'chart', 'code', 'svg', 'html', 'flow', 'gauge', 'media',
     'notification', 'progress', 'status', 'stats', 'timeline', 'question',
@@ -85,7 +85,7 @@ def validate_spec(spec):
                 msg += f"\ndid you mean \"{closest}\"?"
         return msg
     if 'label' not in spec:
-        return 'spec is missing a "label" field (3-5 words shown in the pane nav counter)'
+        return 'spec is missing a "label" field (3-5 words shown in the panel nav counter)'
     return None
 
 
@@ -184,7 +184,7 @@ def main():
                 file=sys.stderr,
             )
             return 1
-        print("✓ Pane flushed")
+        print("✓ Panel flushed")
         if body:
             print(f"  server response: {body}")
         return 0
@@ -210,12 +210,12 @@ def main():
             print(f"error: invalid JSON: {e}", file=sys.stderr)
             return 1
 
-    # Reject invalid specs BEFORE sending — the pane must never receive a
+    # Reject invalid specs BEFORE sending — the panel must never receive a
     # spec it cannot render (UNKNOWN SPEC card). Errors are loud and specific.
     err = validate_spec(spec)
     if err:
         print(f"error: {err}", file=sys.stderr)
-        print("nothing was sent to the pane", file=sys.stderr)
+        print("nothing was sent to the panel", file=sys.stderr)
         return 1
 
     url = f"http://localhost:{port}/spec"
@@ -236,7 +236,7 @@ def main():
         )
         return 1
 
-    print("✓ Sent to pane")
+    print("✓ Sent to panel")
     if body:
         print(f"  server response: {body}")
     return 0

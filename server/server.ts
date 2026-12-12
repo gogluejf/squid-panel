@@ -18,8 +18,8 @@ const PORT = Number(process.env.PORT ?? 9377);
 // ── WS origin allowlist ──────────────────────────────────────────────────────
 // WebSocket has no CORS: any webpage could connect to ws://localhost:9377 and
 // read/write specs. The server must police itself. Allowed origins:
-//   - loopback pane UI (localhost/127.0.0.1 on any port)
-//   - LAN + Tailscale addresses the pane is served from (host-based)
+//   - loopback panel UI (localhost/127.0.0.1 on any port)
+//   - LAN + Tailscale addresses the panel is served from (host-based)
 // Override/extend with SQUID_VISUAL_ORIGINS (comma-separated origin list).
 function buildAllowedOrigins(): Set<string> {
   const origins = new Set<string>([
@@ -32,7 +32,7 @@ function buildAllowedOrigins(): Set<string> {
       if (trimmed) origins.add(trimmed);
     }
   }
-  // Any http origin from a private/tailnet address is acceptable (the pane
+  // Any http origin from a private/tailnet address is acceptable (the panel
   // is only reachable there anyway): 10.x, 192.168.x, 172.16-31.x, 100.64-127.x
   const privateHost = (host: string) =>
     /^localhost$|^127\.0\.0\.1$/.test(host) ||
@@ -177,7 +177,7 @@ const server = createServer((req, res) => {
   // ── POST /upload — file upload to sponge's inbox ──────────────────────────
   // Accepts multipart/form-data with a "file" field. Writes atomically
   // (.part → rename) to ~/.local/state/squid-sponge/inbox/upload-<uuid>.<ext>.
-  // Max 10 MB per file. CORS enabled (pane is on :5173, server on :9377).
+  // Max 10 MB per file. CORS enabled (panel is on :5173, server on :9377).
   if (req.url === '/upload') {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -288,7 +288,7 @@ const server = createServer((req, res) => {
 
   // ── DELETE /upload/:id — remove an uploaded file from the inbox ──────────
   // Only deletes files matching upload-<id>.* in the inbox (never arbitrary
-  // paths). Used by the pane's ✕ on an already-uploaded chip.
+  // paths). Used by the panel's ✕ on an already-uploaded chip.
   if (req.url?.startsWith('/upload/') && req.method === 'DELETE') {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'DELETE, OPTIONS');
@@ -325,7 +325,7 @@ const server = createServer((req, res) => {
   }
 
   if (req.url === '/answer') {
-    // CORS: the pane is served from :5173 (Vite) and posts here on :9377.
+    // CORS: the panel is served from :5173 (Vite) and posts here on :9377.
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -339,11 +339,11 @@ const server = createServer((req, res) => {
       res.end('method not allowed');
       return;
     }
-    // Pane → server: a question answer. Body: { id, answer } where `answer`
+    // Panel → server: a question answer. Body: { id, answer } where `answer`
     // is the chosen choice's value (or "cancelled"). The server looks up the
     // question spec by id (history + in-flight questions), builds a labelled
     // message, and delivers it to the live Squid-OS TUI via `squid-os input
-    // send --source pane`. The answer is then broadcast back so every pane
+    // send --source panel`. The answer is then broadcast back so every panel
     // sees the question as resolved.
     let body = '';
     req.on('data', chunk => { body += chunk; });
@@ -396,7 +396,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 // Ring buffer of recent specs (last 100) so late-joining clients (phone,
-// second pane) sync to the same state instead of diverging per-device.
+// second panel) sync to the same state instead of diverging per-device.
 const HISTORY_MAX = 100;
 const history: string[] = [];
 
@@ -411,7 +411,7 @@ const questionsById = new Map<string, { question: string; choices: Array<{ label
 const ANSWERED_MAX = 200;
 
 // Answers are persisted separately: the server is the source of truth for
-// "was this question answered?", so any pane (phone, second browser, reload)
+// "was this question answered?", so any panel (phone, second browser, reload)
 // sees the resolved state — history replay injects it, and dedup survives
 // server restarts.
 const ANSWERS_FILE = `${homedir()}/.config/squid-os-visual/answers.json`;
@@ -471,7 +471,7 @@ loadAnswers();
 // The history ring buffer stores raw payloads; questions alone are not enough
 // because a reload replays the unresolved question. After answering, the
 // server rewrites the matching question entry in history with `answered` and
-// `cancelled` merged in, so every replay (and every pane) sees the resolved
+// `cancelled` merged in, so every replay (and every panel) sees the resolved
 // state. The `question_answered` marker itself is broadcast live only — it
 // never enters history, otherwise a reload would render it as an unknown-spec
 // card next to the (now resolved) question.
@@ -540,10 +540,10 @@ function deliverAnswer(id: string, answer: string): Promise<{ ok: boolean; detai
   // clearly in the transcript. ONE line only — `squid-os input send` reads a
   // single line from stdin, so newlines would truncate the answer.
   const message = isCancel
-    ? `Question annulée — « ${q.question} »`
-    : `Question : ${q.question} — Réponse : ${answerLabel}`;
+    ? `Question cancelled — "${q.question}"`
+    : `Question: ${q.question} — Answer: ${answerLabel}`;
 
-  // Persist the resolved state FIRST: even if delivery below fails, the pane
+  // Persist the resolved state FIRST: even if delivery below fails, the panel
   // must not keep offering an answer the server already has.
   answersById.set(id, { answer: answerLabel, cancelled: isCancel });
   if (answersById.size > ANSWERED_MAX) {
@@ -553,11 +553,11 @@ function deliverAnswer(id: string, answer: string): Promise<{ ok: boolean; detai
   }
   saveAnswers();
 
-  // Rewrite the question entry in history so reloads and late-joining panes
+  // Rewrite the question entry in history so reloads and late-joining panels
   // replay the question already resolved — no stale buttons, no extra card.
   applyAnswerToHistory(id, answerLabel, isCancel);
 
-  // Broadcast a resolved marker so every LIVE pane flips the question to
+  // Broadcast a resolved marker so every LIVE panel flips the question to
   // answered without a reload. Live-only: never pushed into history.
   sendToClients(JSON.stringify({
     type: 'question_answered',
@@ -566,11 +566,11 @@ function deliverAnswer(id: string, answer: string): Promise<{ ok: boolean; detai
     cancelled: isCancel,
   }));
 
-  // Deliver to the live Squid-OS TUI. Source "pane" so the TUI shows 👆.
+  // Deliver to the live Squid-OS TUI. Source "panel" so the TUI shows 👆.
   // The message text goes via stdin (the CLI reads it from there), not as an
   // argument — otherwise newlines/multiline break argument parsing.
   return new Promise(resolve => {
-    const child = execFile('squid-os', ['input', 'send', '--source', 'pane', '--when', 'after-turn'],
+    const child = execFile('squid-os', ['input', 'send', '--source', 'panel', '--when', 'after-turn'],
       { timeout: 15000 }, (err, stdout, stderr) => {
         if (err) {
           resolve({ ok: false, error: `squid-os input failed: ${stderr || err.message}` });

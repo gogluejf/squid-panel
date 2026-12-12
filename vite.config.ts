@@ -1,13 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { preservePaneOnReconnect } from './scripts/vite-reconnect';
+import { preservePanelOnReconnect } from './scripts/vite-reconnect';
 
-// Content-Security-Policy for the pane page: scripts/styles from self, and
+// Content-Security-Policy for the panel page: scripts/styles from self, and
 // network connections (WS + fetch) ONLY to self and the spec server on :9377.
-// The spec-server host follows the page's own host: whatever address the pane
+// The spec-server host follows the page's own host: whatever address the panel
 // is served from (localhost, LAN IP, Tailscale IP, MagicDNS name), the same
 // host is allowed for :9377 — so no hardcoded IPs and phones keep working.
-// This stops injected/third-party JS in the pane from exfiltrating data or
+// This stops injected/third-party JS in the panel from exfiltrating data or
 // opening sockets to arbitrary hosts. Override with SQUID_VISUAL_CSP_EXTRA
 // (comma-separated connect-src additions).
 function csp(): string {
@@ -15,7 +15,7 @@ function csp(): string {
     .split(',')
     .map(s => s.trim())
     .filter(Boolean);
-  // Every host the pane may be served from → matching :9377 sources.
+  // Every host the panel may be served from → matching :9377 sources.
   // CSP source expressions support wildcards in the hostname portion, so
   // * covers any host the page arrives on (localhost, 10.x, 100.x, DNS name).
   const connectSrc = [
@@ -31,7 +31,7 @@ function csp(): string {
     "default-src 'self'",
     // 'unsafe-eval' is required by shiki: it compiles TextMate grammars to
     // WebAssembly at runtime, and the browser blocks WASM instantiate()
-    // without it. The pane only runs first-party code, so this is safe here.
+    // without it. The panel only runs first-party code, so this is safe here.
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     // Images/audio/video may also come from the spec server (:9377) — the
@@ -45,7 +45,7 @@ function csp(): string {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), preservePaneOnReconnect()],
+  plugins: [react(), preservePanelOnReconnect()],
   server: {
     host: true,
     port: 5173,

@@ -57,6 +57,8 @@ function normalizeEvent(raw: unknown): {
   return { time, label: label ?? '(untitled event)', state };
 }
 
+import { linkify } from './linkify';
+
 export function Timeline({ events }: TimelineProps) {
   if (!Array.isArray(events)) {
     return (
@@ -100,7 +102,7 @@ export function Timeline({ events }: TimelineProps) {
           <li key={key} className="timeline-event" data-state={state}>
             <span className="timeline-dot" aria-hidden="true" />
             {time !== null && <span className="timeline-time">{time}</span>}
-            <span className="timeline-label">{label}</span>
+            <span className="timeline-label">{linkify(label)}</span>
           </li>
         ))}
       </ol>

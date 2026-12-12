@@ -5,9 +5,9 @@ import { VoiceOverlay } from './components/VoiceOverlay';
 import { PixelSquid } from './components/PixelSquid';
 import { UploadStrip, AttachMenu } from './components/UploadStrip';
 
-// Voice gateway — the pane talks to it DIRECTLY over its WebSocket control
+// Voice gateway — the panel talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
-// the pane is served from (localhost / LAN / Tailscale).
+// the panel is served from (localhost / LAN / Tailscale).
 const VOICE_WS = `ws://${window.location.hostname}:8820/ws`;
 
 // Vibration feedback — same helper as the presentations companion: warn once
@@ -17,7 +17,7 @@ function buzz(pattern: number | number[]) {
   if (!navigator.vibrate) {
     if (!vibrateWarned) {
       vibrateWarned = true;
-      console.warn('pane: vibration not available in this browser/context');
+      console.warn('panel: vibration not available in this browser/context');
     }
     return;
   }
@@ -164,7 +164,7 @@ function App() {
         }
         if (d.cmd === 'stream_result') {
           // Sponge's pipeline delivered a streamed transcript. Surface it on
-          // the pane so the user sees what was captured.
+          // the panel so the user sees what was captured.
           showMicResult(d.transcript || null, d.detail);
         }
       } catch { /* ignore non-JSON */ }
@@ -193,7 +193,7 @@ function App() {
   const ttsSampleRateRef = useRef(44100);
   const ttsPcmRef = useRef<Int16Array[]>([]);
   // ── Audio enabled toggle (2026-12-08) ─────────────────────────────────────
-  // The pane's AudioContext is muted until a user gesture unlocks it (browser
+  // The panel's AudioContext is muted until a user gesture unlocks it (browser
   // anti-noise rule). This state + the footer button make that explicit:
   //   - shows 🔇/🔊 so the user can SEE whether audio is armed
   //   - clicking it is the gesture that unlocks the AudioContext
@@ -214,23 +214,23 @@ function App() {
   }
 
   function ttsFlushPcm() {
-    // Audio off → drop chunks (user muted the pane).
+    // Audio off → drop chunks (user muted the panel).
     if (!audioEnabledRef.current) {
-      console.log('pane: audio disabled, dropping PCM');
+      console.log('panel: audio disabled, dropping PCM');
       ttsPcmRef.current = [];
       return;
     }
     const ctx = ttsEnsureContext(ttsSampleRateRef.current);
-    console.log('pane: flushing PCM, ctx.state =', ctx.state);
+    console.log('panel: flushing PCM, ctx.state =', ctx.state);
     // Mobile browsers suspend AudioContext until a user gesture; resume is
     // async, so retry on every flush and log failures instead of swallowing.
     if (ctx.state === 'suspended') {
       ctx.resume().then(() => {
-        console.log('pane: resumed, state =', ctx.state);
+        console.log('panel: resumed, state =', ctx.state);
         if (ctx.state !== 'running') {
-          console.warn('pane: audio context still suspended after resume');
+          console.warn('panel: audio context still suspended after resume');
         }
-      }).catch((e) => console.warn('pane: audio resume failed', e));
+      }).catch((e) => console.warn('panel: audio resume failed', e));
     }
     // Concatenate queued PCM into one buffer per flush for smooth playback.
     const total = ttsPcmRef.current.reduce((n, a) => n + a.length, 0);
@@ -262,13 +262,13 @@ function App() {
   // Same gateway socket as the voice FAB. Press = stream_start + capture
   // begins (button pulses cyan); release = stream_stop → gateway transcribes
   // (hex transcribe) and delivers. The transcript result arrives later as a
-  // {"cmd":"stream_result"} push and is shown on the pane itself.
+  // {"cmd":"stream_result"} push and is shown on the panel itself.
   const [streaming, setStreaming] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
   // Mobile: tapping "+" opens the Camera/Photo/Files popover instead of the
   // strip directly. The strip's hidden inputs are reached through this ref.
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
-  const openersRef = useRef<{ camera: () => void; gallery: () => void } | null>(null);
+  const openersRef = useRef<{ camera: () => void; photo: () => void; files: () => void } | null>(null);
   // Upload state shared with UploadStrip: micUp waits for in-flight uploads
   // (bounded) before sending stream_stop, so sponge finds the files in the
   // inbox when it processes the WAV.
@@ -298,7 +298,7 @@ function App() {
   }
 
   function showMicResult(text: string | null, detail?: string) {
-    // Push the transcript back onto the pane via the spec server.
+    // Push the transcript back onto the panel via the spec server.
     const body = text
       ? { type: 'notification', label: 'Voice captured',
           message: text }
@@ -339,7 +339,7 @@ function App() {
         analyser.smoothingTimeConstant = 0.5;
         micAnalyserRef.current = analyser;
         src.connect(analyser);
-        // ScriptProcessor gives raw PCM cheaply (no DSP in the pane).
+        // ScriptProcessor gives raw PCM cheaply (no DSP in the panel).
         // 48k mono s16le — exactly what the gateway expects.
         const node = ctx.createScriptProcessor(4096, 1, 1);
         micNodeRef.current = node;
@@ -358,7 +358,7 @@ function App() {
         node.connect(ctx.destination);
         setStreaming(true);
       }).catch((err) => {
-        console.warn('pane: mic capture failed', err);
+        console.warn('panel: mic capture failed', err);
         micHoldingRef.current = false;
         stopMicStream();
         showMicResult(null, 'Mic access denied or unavailable');
@@ -381,7 +381,7 @@ function App() {
 
   // ── Audio toggle (footer button) ──────────────────────────────────────────
   // Clicking this is the user gesture that unlocks the AudioContext; from
-  // then on the pane plays TTS. Tapping it off mutes incoming audio.
+  // then on the panel plays TTS. Tapping it off mutes incoming audio.
   function toggleAudio() {
     const next = !audioEnabled;
     audioEnabledRef.current = next;
@@ -391,12 +391,12 @@ function App() {
       // Resume immediately inside the gesture — this is what un-mutes audio.
       if (ctx.state === 'suspended') {
         ctx.resume().then(() => {
-          console.log('pane: audio context resumed, state =', ctx.state);
+          console.log('panel: audio context resumed, state =', ctx.state);
         }).catch((e) => {
-          console.warn('pane: audio resume failed', e);
+          console.warn('panel: audio resume failed', e);
         });
       } else {
-        console.log('pane: audio context already', ctx.state);
+        console.log('panel: audio context already', ctx.state);
       }
     } else {
       // Stop any pending playback and clear queued audio when muting.
@@ -479,7 +479,7 @@ function App() {
   // Clean up the mic if the page unloads mid-stream.
   useEffect(() => () => stopMicStream(), []);
 
-  // Global drag & drop: dragging a file over the pane opens the upload
+  // Global drag & drop: dragging a file over the panel opens the upload
   // strip (feedback), but the actual drop must land IN the strip's drop
   // zone to upload. Dropping elsewhere does nothing — prevents accidental
   // uploads. The window-level handler only preventDefault to stop the
@@ -519,8 +519,8 @@ function App() {
   }, [canPrev, canNext, idx, goTo]);
 
   return (
-    <div className={`pane${streaming ? ' mic-streaming' : ''}`}>
-      {/* Full-screen voice feedback: pane dims + blurs behind a neon
+    <div className={`panel${streaming ? ' mic-streaming' : ''}`}>
+      {/* Full-screen voice feedback: panel dims + blurs behind a neon
           waveform while the mic is held (streaming = true). */}
       {streaming && <VoiceOverlay getAnalyser={getMicAnalyser} />}
       <header className="brand">
@@ -533,7 +533,7 @@ function App() {
         <button
           className={`audio-toggle${audioEnabled ? ' on' : ''}`}
           type="button"
-          aria-label={audioEnabled ? 'Mute pane audio' : 'Enable pane audio'}
+          aria-label={audioEnabled ? 'Mute panel audio' : 'Enable panel audio'}
           title={audioEnabled ? 'Audio on — tap to mute' : 'Audio off — tap to enable'}
           onClick={toggleAudio}
         >
@@ -575,7 +575,8 @@ function App() {
             // Defer one tick so the inputs are in the DOM, then fire.
             setTimeout(() => {
               if (kind === 'camera') openersRef.current?.camera();
-              else openersRef.current?.gallery();
+              else if (kind === 'photo') openersRef.current?.photo();
+              else openersRef.current?.files();
             }, 0);
           }}
           onClose={() => setAttachMenuOpen(false)}

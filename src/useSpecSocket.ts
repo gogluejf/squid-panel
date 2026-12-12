@@ -102,7 +102,7 @@ export function useSpecSocket(
           callbacks.current.onFlush?.();
         } else {
           // question_answered markers are not standalone specs: they update
-          // the matching question spec in history so every pane flips it to
+          // the matching question spec in history so every panel flips it to
           // resolved. They are never added to the visible list.
           const answered = spec as { type?: string; id?: string; answer?: string; cancelled?: boolean } | null;
           if (answered?.type === 'question_answered' && typeof answered.id === 'string') {

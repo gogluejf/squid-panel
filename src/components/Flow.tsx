@@ -182,7 +182,7 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
       canvas.width = svgWidth * scale;
       canvas.height = svgHeight * scale;
 
-      // Fill with dark background to match pane
+      // Fill with dark background to match panel
       ctx.fillStyle = '#0a1520';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -233,7 +233,7 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
     svg.setAttribute('width', String(vbW));
     svg.setAttribute('height', String(vbH));
 
-    // Add dark background rect matching the pane
+    // Add dark background rect matching the panel
     const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     bgRect.setAttribute('x', String(vbX));
     bgRect.setAttribute('y', String(vbY));

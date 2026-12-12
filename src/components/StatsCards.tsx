@@ -3,7 +3,7 @@
 // before spreading the remaining spec fields as props. Registry key: `stats`.
 //
 // Layout choice: responsive CSS grid with auto-fit minmax — tiles reflow
-// based on pane width without media queries (see styles.css).
+// based on panel width without media queries (see styles.css).
 //
 // Trend placement: the indicator (▲ up / ▼ down / ▬ flat) sits BELOW the
 // value and above the label, colored by direction (green up / red down /

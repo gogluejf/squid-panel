@@ -1,10 +1,10 @@
-// PixelSquid — ambient background for the empty pane.
+// PixelSquid — ambient background for the empty panel.
 //
 // The 30×30 pixel squid from the Squid-OS website hero animation
 // (website/hero.js), redrawn here as a calm, permanent backdrop: centred,
-// ~50% of the pane height, turquoise tint, with subtle electric sparkle —
+// ~50% of the panel height, turquoise tint, with subtle electric sparkle —
 // random pixels flash brighter, occasional RGB-split ghosts and row tears.
-// No text, no timeline: it just lives behind the pane until specs arrive.
+// No text, no timeline: it just lives behind the panel until specs arrive.
 
 import { useEffect, useRef } from 'react';
 
@@ -103,7 +103,7 @@ export function PixelSquid() {
     function frame(now: number) {
       ctx.clearRect(0, 0, W, H);
 
-      // Squid centred, ~37% of pane height (50% reduced by a quarter).
+      // Squid centred, ~37% of panel height (50% reduced by a quarter).
       const cell = (H * 0.375) / SBOX.h;
       const px = (W - SBOX.w * cell) / 2;
       const py = (H - SBOX.h * cell) / 2;
