@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""visual-show — POST a JSON visual spec to the squid-visual spec server.
+"""squid-panel-show — POST a JSON visual spec to the squid-panel spec server.
 
 Usage:
-    visual-show '<json>'
-    echo '<json>' | visual-show -
-    visual-show --file ~/Downloads/ski-cat.png        # show a media file
-    visual-show --file ~/path/to/notes.md --format markdown   # show a text file
-    visual-show --flush                               # clear the panel
+    squid-panel-show '<json>'
+    echo '<json>' | squid-panel-show -
+    squid-panel-show --file ~/Downloads/ski-cat.png        # show a media file
+    squid-panel-show --file ~/path/to/notes.md --format markdown   # show a text file
+    squid-panel-show --flush                               # clear the panel
 
-Port resolution: --port flag > $SQUID_VISUAL_PORT > 9377.
-Media root on the server: $SQUID_VISUAL_MEDIA (default <repo>/media).
+Port resolution: --port flag > $SQUID_PANEL_PORT > 9377.
+Media root on the server: $SQUID_PANEL_MEDIA (default <repo>/media).
 
 --file resolves a local path to a servable URL (server /file endpoint) and
 builds a media or code spec around it. The file must live under the server's
@@ -97,7 +97,7 @@ def _closest(word, candidates):
 
 
 def parse_args(argv):
-    port = int(os.environ.get("SQUID_VISUAL_PORT", DEFAULT_PORT))
+    port = int(os.environ.get("SQUID_PANEL_PORT", DEFAULT_PORT))
     args = argv[1:]
     spec_arg = None
     file_arg = None
@@ -180,7 +180,7 @@ def main():
         except urllib.error.URLError as e:
             print(
                 f"error: could not reach spec server at {url} ({e.reason}). "
-                "Is squid-visual.service running?",
+                "Is squid-panel.service running?",
                 file=sys.stderr,
             )
             return 1
@@ -196,10 +196,10 @@ def main():
             print(str(e), file=sys.stderr)
             return 1
     elif spec_arg is None:
-        print("Usage: visual-show '<json>'", file=sys.stderr)
-        print("       cat spec.json | visual-show -", file=sys.stderr)
-        print("       visual-show --file <path> [--format markdown]", file=sys.stderr)
-        print("       visual-show --flush", file=sys.stderr)
+        print("Usage: squid-panel-show '<json>'", file=sys.stderr)
+        print("       cat spec.json | squid-panel-show -", file=sys.stderr)
+        print("       squid-panel-show --file <path> [--format markdown]", file=sys.stderr)
+        print("       squid-panel-show --flush", file=sys.stderr)
         return 1
     else:
         if spec_arg == "-":
@@ -231,7 +231,7 @@ def main():
     except urllib.error.URLError as e:
         print(
             f"error: could not reach spec server at {url} ({e.reason}). "
-            "Is squid-visual.service running?",
+            "Is squid-panel.service running?",
             file=sys.stderr,
         )
         return 1

@@ -1,4 +1,4 @@
-// Squid-OS Visual — WebSocket server + JSON POST endpoint.
+// squid-panel — WebSocket server + JSON POST endpoint.
 //
 // Listens on port 9377 by default (override with PORT). Any client may POST a
 // JSON spec to /spec and it is
@@ -20,12 +20,12 @@ const PORT = Number(process.env.PORT ?? 9377);
 // read/write specs. The server must police itself. Allowed origins:
 //   - loopback panel UI (localhost/127.0.0.1 on any port)
 //   - LAN + Tailscale addresses the panel is served from (host-based)
-// Override/extend with SQUID_VISUAL_ORIGINS (comma-separated origin list).
+// Override/extend with SQUID_PANEL_ORIGINS (comma-separated origin list).
 function buildAllowedOrigins(): Set<string> {
   const origins = new Set<string>([
     'http://localhost', 'http://127.0.0.1',
   ]);
-  const extra = process.env.SQUID_VISUAL_ORIGINS;
+  const extra = process.env.SQUID_PANEL_ORIGINS;
   if (extra) {
     for (const o of extra.split(',')) {
       const trimmed = o.trim();
@@ -61,9 +61,9 @@ const ALLOWED_ORIGINS = buildAllowedOrigins();
 
 // Media roots: GET /file may be given an absolute path (served directly, no
 // root restriction) or a bare name (resolved against the default media dir).
-// Configure extra allowed roots with SQUID_VISUAL_MEDIA (comma-separated).
+// Configure extra allowed roots with SQUID_PANEL_MEDIA (comma-separated).
 const MEDIA_ROOTS = [
-  normalize(process.env.SQUID_VISUAL_MEDIA ?? `${homedir()}/src/squid-os-visual/media`),
+  normalize(process.env.SQUID_PANEL_MEDIA ?? `${homedir()}/src/squid-panel/media`),
 ];
 
 const MIME: Record<string, string> = {
@@ -406,7 +406,7 @@ const history: string[] = [];
 // ("Question: … / Answer: …") even when the user replies much later, after
 // newer specs have pushed it out of view. Persisted to disk so answers still
 // work across server restarts.
-const QUESTIONS_FILE = `${homedir()}/.config/squid-os-visual/questions.json`;
+const QUESTIONS_FILE = `${homedir()}/.config/squid-panel/questions.json`;
 const questionsById = new Map<string, { question: string; choices: Array<{ label: string; value: string }> }>();
 const ANSWERED_MAX = 200;
 
@@ -414,7 +414,7 @@ const ANSWERED_MAX = 200;
 // "was this question answered?", so any panel (phone, second browser, reload)
 // sees the resolved state — history replay injects it, and dedup survives
 // server restarts.
-const ANSWERS_FILE = `${homedir()}/.config/squid-os-visual/answers.json`;
+const ANSWERS_FILE = `${homedir()}/.config/squid-panel/answers.json`;
 const answersById = new Map<string, { answer: string; cancelled: boolean }>();
 
 function loadAnswers(): void {

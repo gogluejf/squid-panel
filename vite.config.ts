@@ -8,10 +8,10 @@ import { preservePanelOnReconnect } from './scripts/vite-reconnect';
 // is served from (localhost, LAN IP, Tailscale IP, MagicDNS name), the same
 // host is allowed for :9377 — so no hardcoded IPs and phones keep working.
 // This stops injected/third-party JS in the panel from exfiltrating data or
-// opening sockets to arbitrary hosts. Override with SQUID_VISUAL_CSP_EXTRA
+// opening sockets to arbitrary hosts. Override with SQUID_PANEL_CSP_EXTRA
 // (comma-separated connect-src additions).
 function csp(): string {
-  const extra = (process.env.SQUID_VISUAL_CSP_EXTRA ?? '')
+  const extra = (process.env.SQUID_PANEL_CSP_EXTRA ?? '')
     .split(',')
     .map(s => s.trim())
     .filter(Boolean);
