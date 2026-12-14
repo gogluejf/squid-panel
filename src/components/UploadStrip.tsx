@@ -238,6 +238,7 @@ export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpene
         ref={photoRef}
         type="file"
         accept="image/*"
+        multiple
         hidden
         onChange={e => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }}
       />
