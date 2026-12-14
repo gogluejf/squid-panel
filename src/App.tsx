@@ -518,6 +518,55 @@ function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [canPrev, canNext, idx, goTo]);
 
+  // Touch swipe navigation: swipe left → next spec, swipe right → previous
+  // spec (same direction as the ◀ ▶ buttons and the arrow keys). Ignored
+  // while the mic FAB is held (it sets touch-action:none) and when the
+  // gesture is mostly vertical (scrolling) or starts inside an interactive
+  // area (iframe content, links, inputs).
+  useEffect(() => {
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, a, iframe, button')) {
+        tracking = false;
+        return;
+      }
+      startX = t.clientX;
+      startY = t.clientY;
+      tracking = true;
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!tracking) return;
+      tracking = false;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      // Mostly horizontal: at least 60px sideways and under twice the
+      // vertical drift, so vertical scrolls don't trigger navigation.
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      if (dx < 0 && canPrev) { buzz(15); goTo(idx + 1); }
+      else if (dx > 0 && canNext) { buzz(15); goTo(idx - 1); }
+    };
+
+    const onTouchCancel = () => { tracking = false; };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchCancel);
+    };
+  }, [canPrev, canNext, idx, goTo]);
+
   return (
     <div className={`panel${streaming ? ' mic-streaming' : ''}`}>
       {/* Full-screen voice feedback: panel dims + blurs behind a neon
