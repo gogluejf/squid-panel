@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useSpecSocket } from './useSpecSocket';
 import { SpecRenderer } from './components/SpecRenderer';
 import { VoiceOverlay } from './components/VoiceOverlay';
+import { GatewayOfflineOverlay } from './components/GatewayOfflineOverlay';
 import { PixelSquid } from './components/PixelSquid';
 import { UploadStrip, AttachMenu } from './components/UploadStrip';
 
@@ -48,6 +49,18 @@ function App() {
 
   // ── voice FAB (hold to talk) — direct WebSocket to the voice gateway ─────
   const [recording, setRecording] = useState(false);
+  // Voice gateway liveness: the socket alone is not enough (a dead gateway
+  // can still leave a stale socket object around), so we only trust it once
+  // the gateway greets us with a hello frame. false → mic shows offline.
+  const [voiceOnline, setVoiceOnline] = useState(false);
+  // Mirror into a ref so event handlers/micDown read the live value.
+  const voiceOnlineRef = useRef(false);
+  // True while the "gateway offline" overlay is shown (mic press while down).
+  const [gatewayOffline, setGatewayOffline] = useState(false);
+  const gatewayOfflineRef = useRef(false);
+  // True while the mic button is HELD during the offline overlay — used to
+  // auto-recover into a live capture the moment the gateway comes back.
+  const offlineHoldingRef = useRef(false);
   const holdingRef = useRef(false);
   const voiceWsRef = useRef<WebSocket | null>(null);
 
@@ -85,6 +98,8 @@ function App() {
         };
         ws.onclose = () => {
           if (voiceWsRef.current === ws) voiceWsRef.current = null;
+          voiceOnlineRef.current = false;
+          setVoiceOnline(false);
           // Reconnect after a short delay so a later hold still works.
           window.setTimeout(() => { if (!voiceWsRef.current) ensureVoiceSocket(); }, 2000);
         };
@@ -114,6 +129,8 @@ function App() {
     holdingRef.current = true;
     buzz(20);
     setRecording(true);
+    // Independent of the header audio preference.
+    ttsUpdateVolume();
     voiceCmd('start');
   }
   function voiceUp() {
@@ -121,17 +138,28 @@ function App() {
     holdingRef.current = false;
     buzz([20, 40, 20]);
     setRecording(false);
+    ttsUpdateVolume();
     voiceCmd('stop');
   }
 
   // Keep the visual honest: if the gateway says we're recording (e.g. started
   // from elsewhere or after a page reload mid-capture), reflect it. Polls
-  // {"cmd":"status"} over the same control socket.
+  // {"cmd":"status"} over the same control socket. The poll doubles as a
+  // HEARTBEAT: if no reply arrives within 2.5 s the gateway is considered
+  // unreachable — a dead gateway can leave a stale "open" socket that the
+  // browser never notices, so without this the mic would keep showing the
+  // live-capture effect while nothing is actually listening.
+  const lastStatusRef = useRef(0);
   useEffect(() => {
     const id = window.setInterval(() => {
       const ws = ensureVoiceSocket();
       if (ws && ws.readyState === WebSocket.OPEN) {
         voiceSend({ cmd: 'status' });
+      }
+      // Heartbeat check: no status reply for too long → offline.
+      if (lastStatusRef.current && Date.now() - lastStatusRef.current > 2500) {
+        voiceOnlineRef.current = false;
+        setVoiceOnline(false);
       }
     }, 1500);
     return () => window.clearInterval(id);
@@ -152,7 +180,26 @@ function App() {
           return;
         }
         const d = JSON.parse(ev.data);
+        if (d.cmd === 'hello') {
+          // Gateway greeted us → it is alive. Mark voice online.
+          voiceOnlineRef.current = true;
+          setVoiceOnline(true);
+          lastStatusRef.current = Date.now();
+          // Auto-recover: if the user is STILL HOLDING the mic while the
+          // offline overlay was showing, switch straight into a live
+          // capture — no release-and-press-again needed.
+          if (gatewayOfflineRef.current && offlineHoldingRef.current) {
+            gatewayOfflineRef.current = false;
+            setGatewayOffline(false);
+            micHoldingRef.current = true;
+            startMicCapture();
+          }
+        }
         if (d.cmd === 'status') {
+          // Any status reply proves the gateway is reachable.
+          lastStatusRef.current = Date.now();
+          voiceOnlineRef.current = true;
+          setVoiceOnline(true);
           const rec = d.state === 'recording' || d.state === 'starting';
           setRecording(rec || holdingRef.current);
         }
@@ -192,6 +239,18 @@ function App() {
   const ttsPlayingRef = useRef(false);
   const ttsSampleRateRef = useRef(44100);
   const ttsPcmRef = useRef<Int16Array[]>([]);
+  // Temporary mic silence only changes output gain. Playback and the normal
+  // queue keep advancing, including audio already received before capture.
+  const ttsGainRef = useRef<GainNode | null>(null);
+  const micCaptureActiveRef = useRef(false);
+
+  function ttsUpdateVolume() {
+    const gain = ttsGainRef.current;
+    if (gain) {
+      gain.gain.value = audioEnabledRef.current
+        && !micCaptureActiveRef.current && !holdingRef.current ? 1 : 0;
+    }
+  }
   // ── Audio enabled toggle (2026-12-08) ─────────────────────────────────────
   // The panel's AudioContext is muted until a user gesture unlocks it (browser
   // anti-noise rule). This state + the footer button make that explicit:
@@ -208,7 +267,11 @@ function App() {
   function ttsEnsureContext(sampleRate: number): AudioContext {
     if (!ttsCtxRef.current || ttsCtxRef.current.state === 'closed') {
       const Ctx = window.AudioContext || (window as any).webkitAudioContext;
-      ttsCtxRef.current = new Ctx({ sampleRate });
+      const ctx: AudioContext = new Ctx({ sampleRate });
+      ttsCtxRef.current = ctx;
+      ttsGainRef.current = ctx.createGain();
+      ttsGainRef.current.connect(ctx.destination);
+      ttsUpdateVolume();
     }
     return ttsCtxRef.current;
   }
@@ -243,6 +306,9 @@ function App() {
     const ch = buf.getChannelData(0);
     for (let i = 0; i < merged.length; i++) ch[i] = merged[i] / 0x8000;
     ttsQueueRef.current.push(buf);
+    // Start playback as soon as there is queued audio. The backend generates
+    // in bursts that can be seconds apart; the queue keeps the speaker fed
+    // between bursts so there is no stall when chunks are late.
     if (!ttsPlayingRef.current) {
       ttsPlayingRef.current = true;
       const playNext = () => {
@@ -250,7 +316,7 @@ function App() {
         if (!next) { ttsPlayingRef.current = false; return; }
         const src = ctx.createBufferSource();
         src.buffer = next;
-        src.connect(ctx.destination);
+        src.connect(ttsGainRef.current!);
         src.onended = playNext;
         src.start();
       };
@@ -287,6 +353,8 @@ function App() {
   const getMicAnalyser = useCallback(() => micAnalyserRef.current, []);
 
   function stopMicStream() {
+    micCaptureActiveRef.current = false;
+    ttsUpdateVolume();
     micAnalyserRef.current = null;
     micNodeRef.current?.disconnect();
     micNodeRef.current = null;
@@ -356,6 +424,8 @@ function App() {
         };
         src.connect(node);
         node.connect(ctx.destination);
+        micCaptureActiveRef.current = true;
+        ttsUpdateVolume();
         setStreaming(true);
       }).catch((err) => {
         console.warn('panel: mic capture failed', err);
@@ -371,6 +441,15 @@ function App() {
   function micDown(e: React.SyntheticEvent) {
     e.preventDefault();
     if (micHoldingRef.current) return;
+    // Gateway offline → show the "unreachable" overlay for as long as the
+    // button is held (same as the live capture overlay), hide on release.
+    if (!voiceOnline) {
+      buzz([40, 60, 40]);
+      gatewayOfflineRef.current = true;
+      offlineHoldingRef.current = true;
+      setGatewayOffline(true);
+      return;
+    }
     micHoldingRef.current = true;
     buzz(20);
     // User gesture: unlock/warm the TTS AudioContext so mobile browsers
@@ -398,22 +477,25 @@ function App() {
       } else {
         console.log('panel: audio context already', ctx.state);
       }
-    } else {
-      // Stop any pending playback and clear queued audio when muting.
-      ttsQueueRef.current = [];
-      ttsPlayingRef.current = false;
-      ttsPcmRef.current = [];
     }
+    ttsUpdateVolume();
     setAudioEnabled(next);
     buzz(next ? [15, 30, 15] : 15);
   }
   function micUp() {
     // Always cancel: even if micDown never fired (touch delay edge case) or
     // getUserMedia is still pending, the release must end everything.
+    // If the offline overlay was shown (gateway down), hide it on release.
+    if (gatewayOfflineRef.current) {
+      gatewayOfflineRef.current = false;
+      offlineHoldingRef.current = false;
+      setGatewayOffline(false);
+    }
     const wasHolding = micHoldingRef.current;
     micHoldingRef.current = false;
     if (!wasHolding && !streaming && !micStreamRef.current) {
       // Nothing was ever started and nothing pending — pure no-op, no buzz.
+
       return;
     }
     buzz([20, 40, 20]);
@@ -469,10 +551,14 @@ function App() {
   useEffect(() => {
     const up = () => micUp();
     window.addEventListener('mouseup', up);
+    window.addEventListener('touchend', up);
     window.addEventListener('touchcancel', up);
+    window.addEventListener('pointercancel', up);
     return () => {
       window.removeEventListener('mouseup', up);
+      window.removeEventListener('touchend', up);
       window.removeEventListener('touchcancel', up);
+      window.removeEventListener('pointercancel', up);
     };
   }, []);
 
@@ -568,10 +654,11 @@ function App() {
   }, [canPrev, canNext, idx, goTo]);
 
   return (
-    <div className={`panel${streaming ? ' mic-streaming' : ''}`}>
+    <div className={`panel${streaming ? ' mic-streaming' : ''}${gatewayOffline ? ' gateway-offline' : ''}`}>
       {/* Full-screen voice feedback: panel dims + blurs behind a neon
           waveform while the mic is held (streaming = true). */}
       {streaming && <VoiceOverlay getAnalyser={getMicAnalyser} />}
+      {gatewayOffline && <GatewayOfflineOverlay />}
       <header className="brand">
         <img src="/assets/squid-logo.png" alt="Squid OS" className="brand-logo" />
         <span className={`ws-status ${connected ? 'ws-online' : 'ws-offline'}`}>

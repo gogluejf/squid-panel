@@ -1453,6 +1453,31 @@ body {
   height: 100%;
 }
 
+/* ---- Gateway offline overlay — digging for the voice gateway ---- */
+/* Offline state reads as dead: the panel behind goes grey (black & white),
+   not just dimmed — no colour left while the gateway is unreachable. */
+.panel.gateway-offline > :not(.gateway-offline-overlay):not(.brand):not(.nav-space) {
+  filter: blur(8px) brightness(0.6) saturate(0) grayscale(1);
+  transition: filter 0.25s ease;
+}
+
+.gateway-offline-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  /* identical veil to the live voice overlay */
+  background: rgba(4, 10, 20, 0.18);
+  animation: voice-overlay-in 0.22s ease-out;
+}
+
+.gateway-offline-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 /* ---- Pixel squid — ambient backdrop for the empty panel ---- */
 
 .pixel-squid {

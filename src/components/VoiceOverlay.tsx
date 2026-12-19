@@ -15,12 +15,15 @@ interface VoiceOverlayProps {
   /** Returns the live analyser for the current capture, or null before the
    *  mic stream is ready (overlay shows a "waiting" shimmer meanwhile). */
   getAnalyser: () => AnalyserNode | null;
+  /** True when the voice gateway is offline — the overlay then draws a
+   *  flat, sad "no signal" line instead of the electric waveform. */
+  offline?: boolean;
 }
 
 const POINTS = 220;          // waveform sample count
 const IDLE_LINE = 0.012;     // baseline shimmer when silent
 
-export function VoiceOverlay({ getAnalyser }: VoiceOverlayProps) {
+export function VoiceOverlay({ getAnalyser, offline }: VoiceOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -61,6 +64,34 @@ export function VoiceOverlay({ getAnalyser }: VoiceOverlayProps) {
           sum += v * v;
         }
         rms = Math.sqrt(sum / buf.length);
+      }
+      // Gateway offline → no live mic at all: draw a flat, dead line with
+      // a slow droop so it reads as "no signal" rather than "silent mic".
+      if (offline) {
+        const cx0 = w / 2;
+        const cy0 = h / 2;
+        g.save();
+        g.globalAlpha = 0.5;
+        g.strokeStyle = '#5a6470';
+        g.lineWidth = 2;
+        g.lineCap = 'round';
+        g.setLineDash([6, 10]);
+        g.beginPath();
+        g.moveTo(cx0 - w / 2 + 40, cy0);
+        g.lineTo(cx0 + w / 2 - 40, cy0);
+        g.stroke();
+        g.setLineDash([]);
+        g.restore();
+        // "no signal" label
+        g.save();
+        g.globalAlpha = 0.7;
+        g.fillStyle = '#8a94a0';
+        g.font = '600 15px system-ui, sans-serif';
+        g.textAlign = 'center';
+        g.fillText('voice gateway offline — no signal', cx0, cy0 - 24);
+        g.restore();
+        raf = requestAnimationFrame(draw);
+        return;
       }
       // Fast attack, slow decay — feels electric instead of laggy.
       smoothPeak = Math.max(rms * 3.2, smoothPeak * 0.92);
