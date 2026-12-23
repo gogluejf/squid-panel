@@ -6,10 +6,17 @@
 
 export type ChartKind = 'sparkline' | 'bar';
 
+/** One chart point: a label plus its numeric value. This is the industry
+ *  convention (ApexCharts / Chart.js / Highcharts) and is self-describing —
+ *  no parallel `labels` array to keep aligned with `data` by index. */
+export interface ChartPoint {
+  label?: string;
+  value: number;
+}
+
 export interface ChartProps {
-  data: number[];
+  data: ChartPoint[];
   chartType?: ChartKind;
-  labels?: string[];
 }
 
 // SVG coordinate space. Values are normalized into this box.
@@ -20,10 +27,18 @@ const PAD = 8;
 
 // Runtime guards, same pattern as Status.tsx: invalid specs render a
 // graceful note instead of crashing the panel.
-function isNumericArray(data: unknown): data is number[] {
+function isPointArray(data: unknown): data is ChartPoint[] {
   return (
     Array.isArray(data) &&
-    data.every(v => typeof v === 'number' && Number.isFinite(v))
+    data.every(
+      p =>
+        typeof p === 'object' &&
+        p !== null &&
+        typeof (p as ChartPoint).value === 'number' &&
+        Number.isFinite((p as ChartPoint).value) &&
+        ((p as ChartPoint).label === undefined ||
+          typeof (p as ChartPoint).label === 'string'),
+    )
   );
 }
 
@@ -49,10 +64,10 @@ function InvalidNote({ reason }: { reason: string }) {
   );
 }
 
-export function Chart({ data, chartType = 'sparkline', labels }: ChartProps) {
-  if (!isNumericArray(data)) {
+export function Chart({ data, chartType = 'sparkline' }: ChartProps) {
+  if (!isPointArray(data)) {
     return (
-      <InvalidNote reason="invalid spec: `data` must be an array of finite numbers" />
+      <InvalidNote reason="invalid spec: `data` must be an array of {label?, value} objects with a finite number `value`" />
     );
   }
   if (data.length === 0) {
@@ -70,35 +85,30 @@ export function Chart({ data, chartType = 'sparkline', labels }: ChartProps) {
     );
   }
 
-  // Labels: optional, simple — a string array aligned with the data.
-  const safeLabels =
-    Array.isArray(labels) && labels.every(l => typeof l === 'string')
-      ? labels
-      : undefined;
-
-  const min = Math.min(...data);
-  const max = Math.max(...data);
+  const values = data.map(p => p.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
 
   return (
     <section className="chart">
       {chartType === 'sparkline' ? (
-        <Sparkline data={data} min={min} max={max} labels={safeLabels} />
+        <Sparkline data={data} min={min} max={max} />
       ) : (
-        <Bars data={data} min={min} max={max} labels={safeLabels} />
+        <Bars data={data} min={min} max={max} />
       )}
     </section>
   );
 }
 
 interface SeriesProps {
-  data: number[];
+  data: ChartPoint[];
   min: number;
   max: number;
-  labels?: string[];
 }
 
-function Sparkline({ data, min, max, labels }: SeriesProps) {
-  const ys = normalize(data, min, max);
+function Sparkline({ data, min, max }: SeriesProps) {
+  const values = data.map(p => p.value);
+  const ys = normalize(values, min, max);
   const stepX = data.length > 1 ? VB_W / (data.length - 1) : 0;
   const points = ys
     .map((y, i) => `${(i * stepX).toFixed(2)},${y.toFixed(2)}`)
@@ -112,11 +122,7 @@ function Sparkline({ data, min, max, labels }: SeriesProps) {
         className="chart-svg"
         viewBox={`0 0 ${VB_W} ${VB_H}`}
         role="img"
-        aria-label={
-          labels
-            ? `Sparkline chart: ${data.join(', ')} (${labels.join(', ')})`
-            : `Sparkline chart: ${data.join(', ')}`
-        }
+        aria-label={`Sparkline chart: ${values.join(', ')}${data.some(p => p.label) ? ` (${data.map(p => p.label ?? '').join(', ')})` : ''}`}
         preserveAspectRatio="none"
       >
         {single ? (
@@ -139,11 +145,11 @@ function Sparkline({ data, min, max, labels }: SeriesProps) {
           />
         )}
       </svg>
-      {labels ? (
+      {data.some(p => p.label) ? (
         <figcaption className="chart-labels">
-          {data.map((_, i) => (
+          {data.map((p, i) => (
             <span key={i} className="chart-label">
-              {labels[i] ?? ''}
+              {p.label ?? ''}
             </span>
           ))}
         </figcaption>
@@ -152,7 +158,7 @@ function Sparkline({ data, min, max, labels }: SeriesProps) {
   );
 }
 
-function Bars({ data, min, max, labels }: SeriesProps) {
+function Bars({ data, min, max }: SeriesProps) {
   const gap = data.length > 1 ? Math.min(4, VB_W / data.length / 4) : 0;
   const barW = (VB_W - gap * (data.length - 1)) / data.length;
   const zeroY = normalize([0], min, max)[0]; // where y=0 sits (may be outside range)
@@ -164,14 +170,11 @@ function Bars({ data, min, max, labels }: SeriesProps) {
         className="chart-svg"
         viewBox={`0 0 ${VB_W} ${VB_H}`}
         role="img"
-        aria-label={
-          labels
-            ? `Bar chart: ${data.join(', ')} (${labels.join(', ')})`
-            : `Bar chart: ${data.join(', ')}`
-        }
+        aria-label={`Bar chart: ${data.map(p => p.value).join(', ')}${data.some(p => p.label) ? ` (${data.map(p => p.label ?? '').join(', ')})` : ''}`}
         preserveAspectRatio="none"
       >
-        {data.map((v, i) => {
+        {data.map((point, i) => {
+          const v = point.value;
           // Scale to the [min, max] range so flat/negative data stays
           // visible. A bar spans from its value to the baseline:
           //   - all-positive data: baseline is the bottom edge (min).
@@ -208,7 +211,7 @@ function Bars({ data, min, max, labels }: SeriesProps) {
                 rx={1.5}
                 fill="currentColor"
               >
-                {labels?.[i] != null ? <title>{labels[i]}</title> : null}
+                {point.label != null ? <title>{point.label}</title> : null}
               </rect>
               {valueText != null ? (
                 <text
@@ -227,11 +230,11 @@ function Bars({ data, min, max, labels }: SeriesProps) {
           );
         })}
       </svg>
-      {labels ? (
+      {data.some(p => p.label) ? (
         <figcaption className="chart-labels chart-labels-bars">
-          {data.map((_, i) => (
+          {data.map((p, i) => (
             <span key={i} className="chart-label">
-              {labels[i] ?? ''}
+              {p.label ?? ''}
             </span>
           ))}
         </figcaption>

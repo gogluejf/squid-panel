@@ -56,10 +56,17 @@ export function Media({ path }: MediaProps) {
   // /file?path=... URLs are served by the spec server (port 9377), not the
   // Vite dev server (port 5173) that hosts this panel. Rewrite to the spec
   // server's origin so the browser fetches from the right place.
+  // A bare absolute filesystem path (/home/.../x.mp3) is handled the same way:
+  // the spec server serves absolute paths from disk, so route it through
+  // /file?path=... on :9377 instead of letting the browser treat it as a
+  // relative URL against the panel origin (which 404s / demuxer-errors).
   let src = path;
   if (path.startsWith('/file')) {
     const specOrigin = `${window.location.protocol}//${window.location.hostname}:9377`;
     src = `${specOrigin}${path}`;
+  } else if (path.startsWith('/') && !path.startsWith('//')) {
+    const specOrigin = `${window.location.protocol}//${window.location.hostname}:9377`;
+    src = `${specOrigin}/file?path=${encodeURIComponent(path)}`;
   }
 
   const ext = getExtension(path);

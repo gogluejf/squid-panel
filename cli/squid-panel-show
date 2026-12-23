@@ -86,6 +86,32 @@ def validate_spec(spec):
         return msg
     if 'label' not in spec:
         return 'spec is missing a "label" field (3-5 words shown in the panel nav counter)'
+    if t == 'chart':
+        return _validate_chart(spec)
+    return None
+
+
+def _validate_chart(spec):
+    """Chart data is an array of {label?, value} objects — the industry
+    convention (ApexCharts / Chart.js / Highcharts). A bare number array
+    or parallel `labels` array is rejected with a hint; the CLI catches
+    this before the spec reaches the panel."""
+    data = spec.get('data')
+    if not isinstance(data, list):
+        return 'chart: "data" must be an array of {label?, value} objects'
+    for i, point in enumerate(data):
+        if not isinstance(point, dict) or not isinstance(point.get('value'), (int, float)) \
+                or isinstance(point.get('value'), bool) or point['value'] in (float('inf'), float('-inf')) \
+                or (isinstance(point.get('value'), float) and point['value'] != point['value']):
+            return (f'chart: data[{i}] must be an object with a finite number "value" '
+                    '(e.g. {"label": "qwen4", "value": 380}) — got ' + repr(point)[:80])
+        if 'label' in point and not isinstance(point['label'], str):
+            return f'chart: data[{i}].label must be a string, got {type(point["label"]).__name__}'
+    if 'labels' in spec:
+        return 'chart: remove "labels" — labels now live inside each data point ({"label": ..., "value": ...})'
+    chart_type = spec.get('chartType', 'sparkline')
+    if chart_type not in ('sparkline', 'bar'):
+        return f'chart: chartType must be "sparkline" or "bar", got {chart_type!r}'
     return None
 
 

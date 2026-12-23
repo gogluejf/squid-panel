@@ -710,6 +710,9 @@ body {
 .media-audio {
   width: 100%;
   max-width: 480px;
+  /* Let the native scrubber own horizontal drags instead of the page
+     scrolling / swipe navigation interpreting them. */
+  touch-action: pan-y;
 }
 
 .media-video {

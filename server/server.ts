@@ -117,11 +117,48 @@ const server = createServer((req, res) => {
     const mime = MIME[ext] ?? 'application/octet-stream';
     const st = statSync(file);
     const filename = file.slice(file.lastIndexOf('/') + 1);
+    // Range support: media elements (audio/video) need byte-range requests to
+    // build a seekable timeline. Without Accept-Ranges + 206 Partial Content,
+    // Chromium reports seekable=0 and the scrubber snaps back on every drag.
+    const range = req.headers.range;
+    if (range) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (m) {
+        let start = m[1] ? parseInt(m[1], 10) : 0;
+        let end = m[2] ? parseInt(m[2], 10) : st.size - 1;
+        if (isNaN(start)) start = 0;
+        if (isNaN(end) || end >= st.size) end = st.size - 1;
+        if (start > end || start >= st.size) {
+          res.writeHead(416, {
+            'Content-Range': `bytes */${st.size}`,
+            'Access-Control-Allow-Origin': '*',
+          });
+          res.end();
+          return;
+        }
+        res.writeHead(206, {
+          'Content-Type': mime,
+          'Content-Length': String(end - start + 1),
+          'Content-Range': `bytes ${start}-${end}/${st.size}`,
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'no-cache',
+          'Access-Control-Allow-Origin': '*',
+          'Content-Disposition': `inline; filename="${filename}"`,
+        });
+        createReadStream(file, { start, end }).pipe(res);
+        return;
+      }
+    }
     res.writeHead(200, {
       'Content-Type': mime,
       'Content-Length': String(st.size),
       'Cache-Control': 'no-cache',
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Accept-Ranges': 'bytes',
+      'Access-Control-Allow-Origin': '*',
+      // inline (not attachment): media elements (audio/video/img) must be able
+      // to fetch and play the file directly. Download links still work via the
+      // `download` attribute on the anchor.
+      'Content-Disposition': `inline; filename="${filename}"`,
     });
     createReadStream(file).pipe(res);
     return;

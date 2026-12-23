@@ -609,34 +609,87 @@ function App() {
   // while the mic FAB is held (it sets touch-action:none) and when the
   // gesture is mostly vertical (scrolling) or starts inside an interactive
   // area (iframe content, links, inputs).
+  //
+  // Scrollable content must OWN its own drags: a gesture starting inside a
+  // scrollable box (code snippet, markdown, preview) may pan that box in any
+  // direction — including horizontal (line-numbered code, wide ASCII art).
+  // The swipe decision is made on touchmove, not touchend: the FIRST time
+  // the drag is clearly horizontal we lock it as a navigation swipe, but
+  // only if the gesture started OUTSIDE any scrollable ancestor. A slow
+  // drag that starts inside a scrollable zone is handed to the browser's
+  // native scrolling and never navigates, however far it travels.
   useEffect(() => {
     let startX = 0;
     let startY = 0;
+    let startTarget: HTMLElement | null = null;
     let tracking = false;
+    let decided = false; // true once locked in as a navigation swipe
+
+    const isScrollable = (el: HTMLElement | null): boolean => {
+      // Walk up from the touch target: any ancestor that can actually
+      // scroll (overflow auto/scroll AND content larger than the box).
+      let node: HTMLElement | null = el;
+      while (node && node !== document.body) {
+        const cs = getComputedStyle(node);
+        if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll' ||
+             cs.overflowY === 'auto' || cs.overflowY === 'scroll') &&
+            (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1)) {
+          return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
 
     const onTouchStart = (e: TouchEvent) => {
       const t = e.touches[0];
       if (!t) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, a, iframe, button')) {
+      // Ignore gestures that start inside interactive controls. Native media
+      // scrubbers (audio/video) live in shadow DOM and are NOT matched by
+      // closest(), so check the element and its assigned shadow root too —
+      // otherwise a horizontal drag on the timeline is read as a swipe and
+      // navigates away instead of scrubbing.
+      if (target?.closest('input, textarea, select, a, iframe, button, audio, video, [contenteditable]')) {
+        tracking = false;
+        return;
+      }
+      const shadowHost = target?.getRootNode() as (ShadowRoot & { host?: HTMLElement }) | null;
+      if (shadowHost?.host && shadowHost.host.closest('audio, video')) {
         tracking = false;
         return;
       }
       startX = t.clientX;
       startY = t.clientY;
+      startTarget = target;
+      decided = false;
       tracking = true;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!tracking || decided) return;
+      const t = e.touches[0];
+      if (!t) return;
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      // Lock in only once the drag is unambiguously horizontal.
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      // A horizontal drag that started inside scrollable content belongs to
+      // that content (native horizontal scroll) — never a navigation swipe.
+      if (isScrollable(startTarget)) {
+        tracking = false;
+        return;
+      }
+      decided = true;
     };
 
     const onTouchEnd = (e: TouchEvent) => {
       if (!tracking) return;
       tracking = false;
+      if (!decided) return; // vertical drag, slow drag, or scrollable zone
       const t = e.changedTouches[0];
       if (!t) return;
       const dx = t.clientX - startX;
-      const dy = t.clientY - startY;
-      // Mostly horizontal: at least 60px sideways and under twice the
-      // vertical drift, so vertical scrolls don't trigger navigation.
-      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
       if (dx < 0 && canPrev) { buzz(15); goTo(idx + 1); }
       else if (dx > 0 && canNext) { buzz(15); goTo(idx - 1); }
     };
@@ -644,10 +697,12 @@ function App() {
     const onTouchCancel = () => { tracking = false; };
 
     window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('touchcancel', onTouchCancel, { passive: true });
     return () => {
       window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('touchcancel', onTouchCancel);
     };
