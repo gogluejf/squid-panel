@@ -926,6 +926,16 @@ body {
   opacity: 0.8;
 }
 
+/* Edge label (optional `edge.label`): halo so it stays readable over the
+   dashed stroke and travelling ball behind it. */
+.flow-edge-label {
+  fill: var(--ink);
+  font-family: inherit;
+  paint-order: stroke;
+  stroke: var(--bg, #0a1520);
+  stroke-width: 4px;
+}
+
 .flow-download-row {
   display: flex;
   gap: 0.5rem;

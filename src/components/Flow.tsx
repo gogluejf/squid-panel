@@ -19,6 +19,10 @@ export interface FlowEdge {
   from: string;
   to: string;
   color?: string;
+  /** Optional short text drawn at the edge midpoint (e.g. "on success",
+   *  "melee: HIT"). Omit for a plain arrow. Kept short — labels wrap
+   *  onto at most 2 lines and are truncated past 28 chars. */
+  label?: string;
 }
 
 export interface FlowProps {
@@ -118,6 +122,12 @@ interface LayoutEdge {
   from: LayoutNode;
   to: LayoutNode;
   color?: string;
+  label?: string;
+  labelLines?: string[];
+  /** Label anchor: a point on the edge path that lies OUTSIDE every node
+   *  box (see pickLabelAnchor). Undefined when the edge is too short. */
+  labelAnchor?: { x: number; y: number };
+  labelAngle?: number;
   backward: boolean;
   points: { x: number; y: number }[];
   d: string;
@@ -130,6 +140,43 @@ function InvalidNote({ reason }: { reason: string }) {
       <p className="flow-invalid">{reason}</p>
     </section>
   );
+}
+
+/**
+ * Pick a point along an edge path for its label: the first path point (from
+ * the middle outward) that sits OUTSIDE every node box, padded by `pad` px.
+ * Dagre routes edge points through node centers when nodes are close, so a
+ * naive midpoint lands UNDER a box — edges render before nodes, so the label
+ * was invisible. Returns undefined only if every path point is inside a box
+ * (edge too short to label).
+ */
+function pickLabelAnchor(
+  points: { x: number; y: number }[],
+  nodes: LayoutNode[],
+  pad = 6,
+): { x: number; y: number; angle: number } | undefined {
+  const inside = (p: { x: number; y: number }) =>
+    nodes.some(n => p.x > n.x - n.w / 2 - pad && p.x < n.x + n.w / 2 + pad &&
+                     p.y > n.y - n.h / 2 - pad && p.y < n.y + n.h / 2 + pad);
+  const midIdx = Math.floor(points.length / 2);
+  const order: number[] = [];
+  for (let d = 0; d <= midIdx; d++) {
+    if (midIdx - d >= 0) order.push(midIdx - d);
+    if (midIdx + d < points.length && d > 0) order.push(midIdx + d);
+  }
+  for (const idx of order) {
+    const p = points[idx];
+    if (!inside(p)) {
+      const next = points[Math.min(idx + 1, points.length - 1)];
+      let angle = 0;
+      if (next && (next.x !== p.x || next.y !== p.y)) {
+        angle = Math.atan2(next.y - p.y, next.x - p.x) * 180 / Math.PI;
+        if (angle > 90 || angle < -90) angle += 180;
+      }
+      return { x: p.x, y: p.y, angle };
+    }
+  }
+  return undefined;
 }
 
 export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
@@ -379,10 +426,22 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
 
     const edgeSpec = safeEdges.find(e => e.from === from.id && e.to === to.id);
     const edgeColor = sanitizeColor(edgeSpec?.color) ?? from.color;
+    const edgeLabel = typeof edgeSpec?.label === 'string' && edgeSpec.label.trim() !== ''
+      ? edgeSpec.label
+      : undefined;
+    // Anchor labels on a path point OUTSIDE every node box — never the
+    // raw midpoint (dagre can route through node centers).
+    const anchor = edgeLabel && points.length > 0
+      ? pickLabelAnchor(points, layoutNodes)
+      : undefined;
     layoutEdges.push({
       from,
       to,
       color: edgeColor,
+      label: edgeLabel,
+      labelLines: edgeLabel ? wrapLabel(edgeLabel, 28, 2) : undefined,
+      labelAnchor: anchor ? { x: anchor.x, y: anchor.y } : undefined,
+      labelAngle: anchor?.angle,
       backward,
       points,
       d,
@@ -437,7 +496,9 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
           </marker>
         </defs>
 
-        {/* Edges */}
+        {/* Edges: render paths + balls FIRST, nodes next, then labels
+            LAST — labels must paint above node boxes (a midpoint can sit
+            under a box when nodes are close together). */}
         {layoutEdges.map((e, i) => (
           <g key={i} className="flow-edge-g">
             <path
@@ -503,6 +564,31 @@ export function Flow({ nodes, edges, direction = 'TB' }: FlowProps) {
             ) : null}
           </g>
         ))}
+
+        {/* Edge labels — painted above nodes. Anchored on a path point
+            outside every node box (pickLabelAnchor); rotation follows the
+            local segment. */}
+        {layoutEdges.filter(e => e.labelLines && e.labelAnchor).map((e, i) => {
+          const a = e.labelAnchor!;
+          return (
+            <text
+              key={`label-${i}`}
+              className="flow-edge-label"
+              x={a.x}
+              y={a.y - 8}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="12"
+              transform={`rotate(${(e.labelAngle ?? 0).toFixed(1)} ${a.x} ${a.y - 8})`}
+            >
+              {e.labelLines!.map((line, li) => (
+                <tspan key={li} x={a.x} dy={li === 0 ? 0 : 14}>
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          );
+        })}
       </svg>
       {notes.map((n, i) => (
         <p key={i} className="flow-invalid">invalid spec: {n}</p>

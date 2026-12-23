@@ -88,6 +88,40 @@ def validate_spec(spec):
         return 'spec is missing a "label" field (3-5 words shown in the panel nav counter)'
     if t == 'chart':
         return _validate_chart(spec)
+    if t == 'flow':
+        return _validate_flow(spec)
+    return None
+
+
+def _validate_flow(spec):
+    """Flow: `nodes` is an array of {id, label?, state?, color?} and
+    `edges` an array of {from, to, color?, label?}. `label` on an edge is
+    optional short text rendered at the edge midpoint; when present it must
+    be a string. Node ids must be unique non-empty strings."""
+    nodes = spec.get('nodes')
+    if not isinstance(nodes, list) or not nodes:
+        return 'flow: "nodes" must be a non-empty array of {id, label?, state?, color?}'
+    seen = set()
+    for i, node in enumerate(nodes):
+        if not isinstance(node, dict) or not isinstance(node.get('id'), str) or not node['id']:
+            return f'flow: nodes[{i}] must be an object with a non-empty string "id"'
+        if node['id'] in seen:
+            return f'flow: duplicate node id "{node["id"]}"'
+        seen.add(node['id'])
+        if 'label' in node and not isinstance(node['label'], str):
+            return f'flow: nodes[{i}].label must be a string'
+        if 'state' in node and node['state'] not in ('pending', 'active', 'done', 'error'):
+            return f'flow: nodes[{i}].state must be one of pending|active|done|error'
+    edges = spec.get('edges', [])
+    if not isinstance(edges, list):
+        return 'flow: "edges" must be an array of {from, to, color?, label?}'
+    for i, edge in enumerate(edges):
+        if not isinstance(edge, dict) or not isinstance(edge.get('from'), str) or not isinstance(edge.get('to'), str):
+            return f'flow: edges[{i}] must be an object with string "from" and "to"'
+        if 'label' in edge and not isinstance(edge['label'], str):
+            return f'flow: edges[{i}].label must be a string (optional short text at the edge midpoint)'
+        if edge['from'] not in seen or edge['to'] not in seen:
+            return f'flow: edges[{i}] references an unknown node id (from={edge["from"]!r}, to={edge["to"]!r})'
     return None
 
 
