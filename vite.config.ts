@@ -15,7 +15,8 @@ function csp(): string {
     .split(',')
     .map(s => s.trim())
     .filter(Boolean);
-  // Every host the panel may be served from → matching :9377 sources.
+  // Every host the panel may be served from → matching :9377 and :8820
+  // (spec server + voice gateway) sources.
   // CSP source expressions support wildcards in the hostname portion, so
   // * covers any host the page arrives on (localhost, 10.x, 100.x, DNS name).
   const connectSrc = [
@@ -24,7 +25,12 @@ function csp(): string {
     'http://localhost:9377',
     'ws://127.0.0.1:9377',
     'http://127.0.0.1:9377',
+    'ws://localhost:8820',
+    'http://localhost:8820',
+    'ws://127.0.0.1:8820',
+    'http://127.0.0.1:8820',
     'ws://*:*', // any host, spec server port enforced by the server's origin check
+    'http://*:8820', // voice gateway uploads from any panel host
     'wss://*:*',
   ];
   return [

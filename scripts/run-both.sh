@@ -4,8 +4,17 @@
 # If either process exits, the wrapper exits too so systemd can restart the unit.
 set -u
 
-# nvm-managed node — systemd does not source shell profiles, so set PATH explicitly.
-export PATH="/home/goglue/.nvm/versions/node/v24.12.0/bin:$PATH"
+# systemd does not source shell profiles, so resolve node explicitly:
+# PATH first, then nvm's newest installed version, then ~/.local/bin.
+if ! command -v node >/dev/null 2>&1; then
+  # ~/.local/bin holds symlinks to the tarball install (see install notes);
+  # nvm/mise layouts are fallbacks.
+  for cand in "$HOME/.local/bin" "$HOME"/.nvm/versions/node/*/bin "$HOME"/.local/share/mise/installs/node/*/bin; do
+    [ -x "$cand/node" ] && export PATH="$cand:$PATH" && break
+  done
+fi
+command -v node >/dev/null 2>&1 || { echo "[run-both] node not found — install Node 24 LTS" >&2; exit 1; }
+command -v npm  >/dev/null 2>&1 || { echo "[run-both] npm not found" >&2; exit 1; }
 
 cd "$(dirname "$0")/.." || exit 1
 

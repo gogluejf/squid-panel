@@ -336,11 +336,11 @@ function App() {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const openersRef = useRef<{ camera: () => void; photo: () => void; files: () => void } | null>(null);
   // Upload state shared with UploadStrip: micUp waits for in-flight uploads
-  // (bounded) before sending stream_stop, so sponge finds the files in the
+  // (bounded) before sending stream_stop, so the gateway finds the files in the
   // inbox when it processes the WAV.
   const uploadsPendingRef = useRef<Set<string>>(new Set());
   // Server-assigned ids of files uploaded for the CURRENT capture. Sent
-  // with stream_stop so sponge attaches only these — never sweeps the
+  // with stream_stop so the gateway attaches only these — never sweeps the
   // whole inbox (leftovers from other devices/sessions used to collide).
   const uploadedIdsRef = useRef<Set<string>>(new Set());
   const micStreamRef = useRef<MediaStream | null>(null);
@@ -502,7 +502,7 @@ function App() {
     stopMicStream();
     // Wait for in-flight file uploads to settle (bounded, 5 s max), then
     // tell the gateway the stream is done WITH the exact ids of this
-    // capture's files — sponge attaches only those, never sweeps the
+    // capture's files — the gateway attaches only those, never sweeps the
     // whole inbox (fixes leftovers/cross-device collisions).
     waitForUploads(() => {
       // Send stream_stop with the attachment ids. The gateway replies with

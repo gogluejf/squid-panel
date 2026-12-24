@@ -13,14 +13,16 @@
 //     • The strip itself only shows chips (once files exist) + a close ✕.
 //     • The menu is rendered by App above the strip (see NavAttachMenu).
 //
-// Files upload immediately on selection (POST /upload → sponge inbox as
-// upload-<uuid>.<ext>). Chip states: uploading → uploaded ✓ / error ↻.
+// Files upload immediately on selection (POST :8820/uploads → gateway upload
+// store as upload-<uuid>.<ext>). Chip states: uploading → uploaded ✓ / error ↻.
 // The ✕ on an uploaded chip DELETEs it from the inbox; on a pending chip
 // it just removes it locally.
 
 import { useRef, useState, type ReactNode } from 'react';
 
-const UPLOAD_URL = 'http://localhost:9377/upload';
+// Uploads go straight to the voice gateway (:8820), which owns the
+// upload store. The spec server (:9377) no longer touches files.
+const UPLOAD_URL = `${window.location.protocol}//${window.location.hostname}:8820/uploads`;
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB, mirrored server-side
 
 type ChipState = 'uploading' | 'uploaded' | 'error';
@@ -89,9 +91,16 @@ const FilesIcon = (
 );
 
 async function uploadFile(file: File): Promise<{ id: string; filename: string }> {
-  const form = new FormData();
-  form.append('file', file);
-  const res = await fetch(UPLOAD_URL, { method: 'POST', body: form });
+  const id = crypto.randomUUID();
+  const res = await fetch(UPLOAD_URL, {
+    method: 'POST',
+    headers: {
+      'X-Upload-Id': id,
+      'X-Filename': file.name,
+      'Content-Type': 'application/octet-stream',
+    },
+    body: file,
+  });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try { detail = (await res.json()).error ?? detail; } catch { /* keep default */ }
@@ -109,7 +118,7 @@ interface UploadStripProps {
   /** Shared with App: ids of in-flight uploads. micUp waits on this. */
   pendingRef: React.RefObject<Set<string>>;
   /** Shared with App: server ids of completed uploads for the current
-   *  capture — sent with stream_stop so sponge attaches ONLY these. */
+   *  capture — sent with stream_stop so the gateway attaches ONLY these. */
   uploadedIdsRef: React.RefObject<Set<string>>;
   /** Exposed so App's "+" menu can trigger the hidden file inputs. */
   registerOpeners?: (openers: { camera: () => void; photo: () => void; files: () => void }) => void;
