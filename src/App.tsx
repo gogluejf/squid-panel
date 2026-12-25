@@ -47,8 +47,7 @@ function App() {
   const canPrev = idx < total - 1;
   const canNext = idx > 0;
 
-  // ── voice FAB (hold to talk) — direct WebSocket to the voice gateway ─────
-  const [recording, setRecording] = useState(false);
+  // ── gateway socket — shared by the voice FAB and TTS playback ──────────
   // Voice gateway liveness: the socket alone is not enough (a dead gateway
   // can still leave a stale socket object around), so we only trust it once
   // the gateway greets us with a hello frame. false → mic shows offline.
@@ -61,7 +60,6 @@ function App() {
   // True while the mic button is HELD during the offline overlay — used to
   // auto-recover into a live capture the moment the gateway comes back.
   const offlineHoldingRef = useRef(false);
-  const holdingRef = useRef(false);
   const voiceWsRef = useRef<WebSocket | null>(null);
 
   function voiceSend(cmd: Record<string, unknown>) {
@@ -113,33 +111,6 @@ function App() {
       window.addEventListener('load', open, { once: true });
     }
     return voiceWsRef.current;
-  }
-
-  function voiceCmd(action: 'start' | 'stop') {
-    const ws = ensureVoiceSocket();
-    if (!ws) return;
-    const send = () => voiceSend({ cmd: action });
-    if (ws.readyState === WebSocket.OPEN) send();
-    else ws.addEventListener('open', send, { once: true });
-  }
-
-  function voiceDown(e: React.SyntheticEvent) {
-    e.preventDefault();
-    if (holdingRef.current) return;
-    holdingRef.current = true;
-    buzz(20);
-    setRecording(true);
-    // Independent of the header audio preference.
-    ttsUpdateVolume();
-    voiceCmd('start');
-  }
-  function voiceUp() {
-    if (!holdingRef.current) return;
-    holdingRef.current = false;
-    buzz([20, 40, 20]);
-    setRecording(false);
-    ttsUpdateVolume();
-    voiceCmd('stop');
   }
 
   // Keep the visual honest: if the gateway says we're recording (e.g. started
@@ -200,8 +171,6 @@ function App() {
           lastStatusRef.current = Date.now();
           voiceOnlineRef.current = true;
           setVoiceOnline(true);
-          const rec = d.state === 'recording' || d.state === 'starting';
-          setRecording(rec || holdingRef.current);
         }
         if (d.cmd === 'tts_format') {
           ttsSampleRateRef.current = d.sample_rate || 44100;
@@ -219,16 +188,6 @@ function App() {
     ws.addEventListener('message', onMsg);
     return () => ws.removeEventListener('message', onMsg);
   });
-
-  // Release anywhere (window mouseup / touchcancel) ends the capture.
-  useEffect(() => {
-    window.addEventListener('mouseup', voiceUp);
-    window.addEventListener('touchcancel', voiceUp);
-    return () => {
-      window.removeEventListener('mouseup', voiceUp);
-      window.removeEventListener('touchcancel', voiceUp);
-    };
-  }, []);
 
   // ── TTS playback — gateway tees PCM down the open socket ──────────────────
   // The gateway streams raw s16le PCM chunks (binary frames) after a
@@ -248,7 +207,7 @@ function App() {
     const gain = ttsGainRef.current;
     if (gain) {
       gain.gain.value = audioEnabledRef.current
-        && !micCaptureActiveRef.current && !holdingRef.current ? 1 : 0;
+        && !micCaptureActiveRef.current ? 1 : 0;
     }
   }
   // ── Audio enabled toggle (2026-12-08) ─────────────────────────────────────
@@ -792,18 +751,24 @@ function App() {
         >
           <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
+        {/* Type — opens the typed-message box (POST /message). Placeholder
+            only for now: same 52px size as the attach button, keyboard icon. */}
         <button
-          className={`nav-fab${recording ? ' recording' : ''}`}
+          className="nav-fab type"
           type="button"
-          aria-label="Hold to talk"
-          onTouchStart={voiceDown}
-          onTouchEnd={voiceUp}
-          onMouseDown={voiceDown}
+          aria-label="Type a message"
+          title="Type a message"
+          onClick={() => buzz(15)}
         >
-          <img src="/assets/squid-mark.png" alt="squid" />
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <path d="M6 9h2M10 9h2M14 9h2M18 9h.01M6 12h2M10 12h2M14 12h2M18 12h.01M7 15h10" />
+          </svg>
         </button>
-        {/* Cyan mic — desktop mic stream: PRESS AND HOLD to capture; PCM
-            frames go to the gateway's virtual-mic path (hex transcribe). */}
+
+        {/* Squid voice — same press-and-hold as the mic FAB: PCM frames go
+            to the gateway's streamed-mic path (hex transcribe). Squid icon,
+            gold ring, like the original squid button. */}
         <button
           className={`nav-fab mic${streaming ? ' recording' : ''}`}
           type="button"
@@ -815,12 +780,9 @@ function App() {
           onPointerUp={micUp}
           style={{ touchAction: 'none' }}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="9" y="3" width="6" height="11" rx="3" />
-            <path d="M5 11a7 7 0 0 0 14 0" />
-            <path d="M12 18v3" />
-          </svg>
+          <img src="/assets/squid-mark.png" alt="squid" />
         </button>
+
         {/* Attach "+" — on touch devices opens the Camera/Photo/Files
             popover; on desktop toggles the upload strip directly. */}
         <button

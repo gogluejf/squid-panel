@@ -176,23 +176,15 @@ body {
   50% { box-shadow: 0 0 0 10px rgba(240, 137, 18, 0.35), 0 0 34px rgba(240, 137, 18, 0.7); }
 }
 
-/* Cyan desktop-mic FAB (stub) — same shape, cyan instead of orange */
+/* Squid voice FAB — press-and-hold capture. Same 64px size as the original
+   squid (speak) button; gold ring, like it. */
 .nav-fab.mic {
-  width: 52px;
-  height: 52px;
-  border-color: #38d6d6;
-  box-shadow: 0 0 0 4px rgba(56, 214, 214, 0.12), 0 4px 18px rgba(0, 0, 0, 0.5);
+  /* inherits .nav-fab gold ring + halo */
 }
 
-.nav-fab.mic svg {
-  width: 26px;
-  height: 26px;
-  stroke: #38d6d6;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  pointer-events: none;
+.nav-fab.mic img {
+  width: 42px;
+  height: 42px;
 }
 
 /* Hover ring: MOUSE ONLY. On touch devices :hover sticks after a tap and
@@ -200,15 +192,40 @@ body {
    never goes away" bug. @media (hover: hover) scopes it to real pointers. */
 @media (hover: hover) {
   .nav-fab.mic:hover {
-    border-color: #6aeaea;
-    box-shadow: 0 0 0 6px rgba(56, 214, 214, 0.2), 0 0 20px rgba(56, 214, 214, 0.35);
+    border-color: #f08912;
+    box-shadow: 0 0 0 6px rgba(240, 137, 18, 0.2), 0 0 20px rgba(240, 137, 18, 0.35);
   }
 }
 
 .nav-fab.mic.recording {
-  border-color: #6aeaea;
-  box-shadow: 0 0 0 6px rgba(56, 214, 214, 0.25), 0 0 24px rgba(56, 214, 214, 0.5);
-  animation: voice-pulse-cyan 1.2s ease-in-out infinite;
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+
+/* Type FAB — placeholder for the typed-message box (POST /message).
+   Same 52px size as the attach button, keyboard glyph, quiet blue-grey. */
+.nav-fab.type {
+  width: 52px;
+  height: 52px;
+  border-color: #7d9cc4;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+}
+
+.nav-fab.type svg {
+  width: 26px;
+  height: 26px;
+  stroke: #a9c4e4;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .nav-fab.type:hover {
+    border-color: #a9c4e4;
+    box-shadow: 0 0 0 4px rgba(125, 156, 196, 0.15), 0 4px 18px rgba(0, 0, 0, 0.5);
+  }
 }
 
 /* Pale-brown attach FAB (stub, tasks 1.2/1.3) — same size as the mic button,
@@ -300,9 +317,6 @@ body {
   }
 }
 
-@keyframes voice-pulse-cyan {
-  0%, 100% { box-shadow: 0 0 0 6px rgba(56, 214, 214, 0.25), 0 0 24px rgba(56, 214, 214, 0.5); }
-  50% { box-shadow: 0 0 0 10px rgba(56, 214, 214, 0.35), 0 0 34px rgba(56, 214, 214, 0.7); }
 }
 
 /* Spec counter + label */
