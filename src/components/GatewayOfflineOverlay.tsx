@@ -103,7 +103,7 @@ export function GatewayOfflineOverlay() {
       g.fillText('SEARCHING FOR SIGNAL…', cx, cy + R + 40);
       g.font = '500 14px system-ui, sans-serif';
       g.fillStyle = '#e8e8e8';
-      g.fillText('squid-voice-gateway is offline — keep holding to search', cx, cy + R + 66);
+      g.fillText('squid-gateway is offline — keep holding to search', cx, cy + R + 66);
       g.restore();
 
       raf = requestAnimationFrame(draw);
