@@ -2132,11 +2132,23 @@ body {
   border-radius: 50%;
   background: rgba(23, 24, 31, 0.85);
   border: 1.5px solid rgba(255, 45, 149, 0.6);
-  color: #ff8fc4;
-  font-size: 1.1rem;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 0;
   z-index: 2;
+}
+
+/* Bold undo arrow, optically centered: the arrowhead sits above the
+   arc's middle, so nudge the glyph down a touch. */
+.region-undo-icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: #ff8fc4;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: translateY(1px);
 }
