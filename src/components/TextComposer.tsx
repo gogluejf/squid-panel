@@ -119,7 +119,7 @@ export function TextComposer({
           if (e.key === 'Enter') return;
           if (e.key === 'Escape') close();
         }}
-        placeholder="Type a message… (Enter = new line)"
+        placeholder="Type a message…"
         rows={3}
         aria-label="Message"
       />
