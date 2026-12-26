@@ -12,6 +12,7 @@ import { extname, normalize, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { contentDisposition } from './server-helpers';
 
 const PORT = Number(process.env.PORT ?? 9377);
 
@@ -143,7 +144,7 @@ const server = createServer((req, res) => {
           'Accept-Ranges': 'bytes',
           'Cache-Control': 'no-cache',
           'Access-Control-Allow-Origin': '*',
-          'Content-Disposition': `inline; filename="${filename}"`,
+          'Content-Disposition': contentDisposition(filename),
         });
         createReadStream(file, { start, end }).pipe(res);
         return;
@@ -158,7 +159,7 @@ const server = createServer((req, res) => {
       // inline (not attachment): media elements (audio/video/img) must be able
       // to fetch and play the file directly. Download links still work via the
       // `download` attribute on the anchor.
-      'Content-Disposition': `inline; filename="${filename}"`,
+      'Content-Disposition': contentDisposition(filename),
     });
     createReadStream(file).pipe(res);
     return;
