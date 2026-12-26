@@ -15,6 +15,7 @@
 // upload strip.
 
 import { useEffect, useRef, useState } from 'react';
+import { strokesToOutline, serializeRegion, type ImageRegion } from './regionGeometry';
 
 const MESSAGE_URL = `${window.location.protocol}//${window.location.hostname}:8820/message`;
 
@@ -28,11 +29,17 @@ interface TextComposerProps {
   pendingRef: React.RefObject<Set<string>>;
   /** Shared with App: server ids of completed uploads for this message. */
   uploadedIdsRef: React.RefObject<Set<string>>;
+  /** Regions drawn on the current image, by spec id — App passes the
+   *  region for the spec currently on screen (or null). */
+  currentRegion?: ImageRegion | null;
+  /** Clear the current spec's region after a confirmed send. */
+  onRegionConsumed?: () => void;
   onClose: () => void;
 }
 
 export function TextComposer({
-  attachOpen, onCloseAttach, pendingRef, uploadedIdsRef, onClose,
+  attachOpen, onCloseAttach, pendingRef, uploadedIdsRef,
+  currentRegion, onRegionConsumed, onClose,
 }: TextComposerProps) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -76,12 +83,20 @@ export function TextComposer({
     // here, before any async gap, so a send that races a strip toggle
     // still closes whatever was open when the user pressed send.
     const wasAttachOpen = attachOpen;
+    const region = currentRegion ?? null;
+    const outline = region
+      ? strokesToOutline(region.strokes, region.width, region.height)
+      : null;
     waitForUploads(() => {
       const attachments = [...(uploadedIdsRef.current ?? [])];
       fetch(MESSAGE_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: draft, attachments }),
+        body: JSON.stringify({
+          text: draft,
+          attachments,
+          ...(outline ? { region: { ...serializeRegion(region!), outline } } : {}),
+        }),
       })
         .then(async res => {
           let body: { ok?: boolean; error?: string } = {};
@@ -94,6 +109,7 @@ export function TextComposer({
           // Confirmed delivery only: consume the ids (the gateway moved
           // them to consumed/) and close BOTH boxes.
           uploadedIdsRef.current?.clear();
+          onRegionConsumed?.();
           if (wasAttachOpen) onCloseAttach();
           close();
         })

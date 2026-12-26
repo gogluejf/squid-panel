@@ -8,8 +8,14 @@
 // File type is auto-detected from the extension (case-insensitive), after
 // stripping any query string or fragment from the path.
 
+import { RegionCanvas } from './RegionCanvas';
+import type { ImageRegion } from './regionGeometry';
+
 export interface MediaProps {
   path: string;
+  /** Region store callback, passed by App so drawn highlights on this
+   *  image are available to the voice/composer send paths. */
+  onRegionChange?: (region: ImageRegion | null) => void;
 }
 
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
@@ -48,7 +54,7 @@ function InvalidNote({ reason }: { reason: string }) {
   );
 }
 
-export function Media({ path }: MediaProps) {
+export function Media({ path, onRegionChange }: MediaProps) {
   if (typeof path !== 'string' || path.trim() === '') {
     return <InvalidNote reason="invalid spec: `path` must be a non-empty string" />;
   }
@@ -81,7 +87,7 @@ export function Media({ path }: MediaProps) {
   if (ext !== null && IMAGE_EXTS.includes(ext)) {
     return (
       <section className="media">
-        <img className="media-image" src={src} alt={`media: ${path}`} />
+        <RegionCanvas src={src} path={path} onChange={region => onRegionChange?.(region)} />
         <p className="media-name">{name}</p>
         <a className="media-download" href={src} download={name}>Download</a>
       </section>

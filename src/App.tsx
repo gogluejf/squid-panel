@@ -6,6 +6,7 @@ import { GatewayOfflineOverlay } from './components/GatewayOfflineOverlay';
 import { PixelSquid } from './components/PixelSquid';
 import { UploadStrip, AttachMenu } from './components/UploadStrip';
 import { TextComposer } from './components/TextComposer';
+import { strokesToOutline, serializeRegion, type ImageRegion } from './components/regionGeometry';
 
 // Voice gateway — the panel talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
@@ -306,6 +307,9 @@ function App() {
   // with stream_stop so the gateway attaches only these — never sweeps the
   // whole inbox (leftovers from other devices/sessions used to collide).
   const uploadedIdsRef = useRef<Set<string>>(new Set());
+  // Regions drawn on the currently displayed image, keyed by spec id.
+  // Only the newest spec's region is sent (one image on screen at a time).
+  const regionsRef = useRef<Map<string, ImageRegion>>(new Map());
   const micStreamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const micNodeRef = useRef<ScriptProcessorNode | null>(null);
@@ -456,6 +460,10 @@ function App() {
     }
     const wasHolding = micHoldingRef.current;
     micHoldingRef.current = false;
+    // Snapshot the current spec id NOW: micUp is re-created on every
+    // render, but waitForUploads defers, so `current` below must be the
+    // value at release time, not a stale closure.
+    const currentSpec = current;
     if (!wasHolding && !streaming && !micStreamRef.current) {
       // Nothing was ever started and nothing pending — pure no-op, no buzz.
 
@@ -468,6 +476,16 @@ function App() {
     // capture's files — the gateway attaches only those, never sweeps the
     // whole inbox (fixes leftovers/cross-device collisions).
     waitForUploads(() => {
+      // Send stream_stop with the attachment ids AND any regions drawn on
+      // the current image (outline computed here, at send time, from the
+      // stored strokes — the mask is never kept in React state).
+      const currentId = currentSpec && typeof (currentSpec.spec as any).id === 'string'
+        ? (currentSpec.spec as any).id as string
+        : null;
+      const currentRegion = currentId ? regionsRef.current.get(currentId) ?? null : null;
+      const outline = currentRegion
+        ? strokesToOutline(currentRegion.strokes, currentRegion.width, currentRegion.height)
+        : null;
       // Send stream_stop with the attachment ids. The gateway replies with
       // {ok, detail} — we only close the strip when audio was actually
       // captured (ok + "wav dropped"), not on a mistap or empty stream.
@@ -488,12 +506,17 @@ function App() {
             // capture can send them — clearing here would strand the upload.
             if (d.ok && d.captured === true) {
               uploadedIdsRef.current.clear();
+              if (currentId) regionsRef.current.delete(currentId);
             }
           }
         } catch { /* ignore */ }
       };
       voiceWsRef.current?.addEventListener('message', onReply);
-      voiceSend({ cmd: 'stream_stop', attachments: [...uploadedIdsRef.current] });
+      voiceSend({
+        cmd: 'stream_stop',
+        attachments: [...uploadedIdsRef.current],
+        ...(outline ? { region: { ...serializeRegion(currentRegion!), outline } } : {}),
+      });
     });
   }
 
@@ -613,7 +636,7 @@ function App() {
       // closest(), so check the element and its assigned shadow root too —
       // otherwise a horizontal drag on the timeline is read as a swipe and
       // navigates away instead of scrubbing.
-      if (target?.closest('input, textarea, select, a, iframe, button, audio, video, [contenteditable]')) {
+      if (target?.closest('input, textarea, select, a, iframe, button, audio, video, [contenteditable], .region-canvas, .region-wrap')) {
         tracking = false;
         return;
       }
@@ -713,7 +736,15 @@ function App() {
           </div>
         )}
         {current ? (
-          <SpecRenderer spec={current.spec} />
+          <SpecRenderer
+            spec={current.spec}
+            onRegionChange={region => {
+              const id = (current.spec as any)?.id;
+              if (typeof id !== 'string') return;
+              if (region) regionsRef.current.set(id, region);
+              else regionsRef.current.delete(id);
+            }}
+          />
         ) : (
           <PixelSquid />
         )}
@@ -728,6 +759,16 @@ function App() {
           onCloseAttach={() => setAttachOpen(false)}
           pendingRef={uploadsPendingRef}
           uploadedIdsRef={uploadedIdsRef}
+          currentRegion={
+            current && typeof (current.spec as any).id === 'string'
+              ? regionsRef.current.get((current.spec as any).id as string) ?? null
+              : null
+          }
+          onRegionConsumed={() => {
+            if (current && typeof (current.spec as any).id === 'string') {
+              regionsRef.current.delete((current.spec as any).id as string);
+            }
+          }}
           onClose={() => setComposerOpen(false)}
         />
       )}
