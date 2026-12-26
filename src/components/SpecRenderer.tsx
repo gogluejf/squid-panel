@@ -5,15 +5,22 @@
 
 import { memo } from 'react';
 import { resolveRenderer } from './registry';
-import type { ImageRegion } from './regionGeometry';
+import type { ImageRegion, RegionStore } from './regionGeometry';
 
 export interface SpecRendererProps {
   spec: unknown;
+  /** Shared drawing state for media specs (App's regionsRef entry). */
+  store?: RegionStore;
   /** Forwarded to media renderers so drawn regions reach App's store. */
   onRegionChange?: (region: ImageRegion | null) => void;
+  /** Tap-to-expand handler for media specs (parent view only). */
+  onOpenFullscreen?: () => void;
+  /** Fullscreen editor rendering (media only). */
+  fullscreen?: boolean;
+  onClose?: () => void;
 }
 
-export const SpecRenderer = memo(function SpecRenderer({ spec, onRegionChange }: SpecRendererProps) {
+export const SpecRenderer = memo(function SpecRenderer({ spec, store, onRegionChange, onOpenFullscreen, fullscreen, onClose }: SpecRendererProps) {
   // Non-object specs (null, arrays, primitives, parse errors) → fallback.
   if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) {
     return <FallbackCard spec={spec} reason="Spec is not a JSON object." />;
@@ -38,7 +45,7 @@ export const SpecRenderer = memo(function SpecRenderer({ spec, onRegionChange }:
 
   // Keep local state scoped to one spec: a new question must not inherit
   // the previous question's answer, pending request, or error.
-  return <Renderer key={typeof record.id === 'string' ? record.id : undefined} {...props} onRegionChange={onRegionChange} />;
+  return <Renderer key={typeof record.id === 'string' ? record.id : undefined} {...props} store={store} onRegionChange={onRegionChange} onOpenFullscreen={onOpenFullscreen} fullscreen={fullscreen} onClose={onClose} />;
 });
 
 interface FallbackCardProps {

@@ -9,13 +9,21 @@
 // stripping any query string or fragment from the path.
 
 import { RegionCanvas } from './RegionCanvas';
-import type { ImageRegion } from './regionGeometry';
+import type { ImageRegion, RegionStore } from './regionGeometry';
 
 export interface MediaProps {
   path: string;
+  /** Shared drawing state (App's regionsRef entry) — survives
+   *  parent ⇄ fullscreen remounts. */
+  store?: RegionStore;
   /** Region store callback, passed by App so drawn highlights on this
    *  image are available to the voice/composer send paths. */
   onRegionChange?: (region: ImageRegion | null) => void;
+  /** Tap-to-expand handler (parent view only). */
+  onOpenFullscreen?: () => void;
+  /** Fullscreen editor rendering. */
+  fullscreen?: boolean;
+  onClose?: () => void;
 }
 
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
@@ -54,7 +62,7 @@ function InvalidNote({ reason }: { reason: string }) {
   );
 }
 
-export function Media({ path, onRegionChange }: MediaProps) {
+export function Media({ path, store, onRegionChange, onOpenFullscreen, fullscreen, onClose }: MediaProps) {
   if (typeof path !== 'string' || path.trim() === '') {
     return <InvalidNote reason="invalid spec: `path` must be a non-empty string" />;
   }
@@ -87,7 +95,15 @@ export function Media({ path, onRegionChange }: MediaProps) {
   if (ext !== null && IMAGE_EXTS.includes(ext)) {
     return (
       <section className="media">
-        <RegionCanvas src={src} path={path} onChange={region => onRegionChange?.(region)} />
+        <RegionCanvas
+          src={src}
+          path={path}
+          store={store}
+          onChange={region => onRegionChange?.(region)}
+          onOpenFullscreen={onOpenFullscreen}
+          fullscreen={fullscreen}
+          onClose={onClose}
+        />
         <p className="media-name">{name}</p>
         <a className="media-download" href={src} download={name}>Download</a>
       </section>

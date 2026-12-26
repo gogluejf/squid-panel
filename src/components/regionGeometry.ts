@@ -53,6 +53,23 @@ export interface ImageRegion {
   strokes: Stroke[];
 }
 
+/** Shared drawing state for one image, held OUTSIDE the mounted tree
+ *  (App's regionsRef). Both the parent panel view and the fullscreen
+ *  editor render the same strokes, so closing/reopening fullscreen
+ *  preserves the region, and the parent shows it too. */
+export interface RegionStore {
+  /** Finished strokes, in drawing order. */
+  strokes: Stroke[];
+  /** Monotonic next stroke id (never reused). */
+  nextId: number;
+  /** Last-known natural size; null until the <img> first loads. */
+  natural: { width: number; height: number } | null;
+}
+
+export function emptyRegionStore(): RegionStore {
+  return { strokes: [], nextId: 0, natural: null };
+}
+
 function clamp01(v: number): number {
   if (!Number.isFinite(v)) return 0;
   return Math.min(1, Math.max(0, v));

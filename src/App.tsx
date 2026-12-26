@@ -6,7 +6,7 @@ import { GatewayOfflineOverlay } from './components/GatewayOfflineOverlay';
 import { PixelSquid } from './components/PixelSquid';
 import { UploadStrip, AttachMenu } from './components/UploadStrip';
 import { TextComposer } from './components/TextComposer';
-import { strokesToOutline, serializeRegion, type ImageRegion } from './components/regionGeometry';
+import { strokesToOutline, serializeRegion, emptyRegionStore, type ImageRegion, type RegionStore } from './components/regionGeometry';
 
 // Voice gateway — the panel talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
@@ -48,6 +48,36 @@ function App() {
   }
   const canPrev = idx < total - 1;
   const canNext = idx > 0;
+  // Drawing state, keyed by spec id — must be declared before getRegionStore
+  // below (hooks/refs in declaration order; getRegionStore runs during render).
+  const regionStoresRef = useRef<Map<string, RegionStore>>(new Map());
+  const regionsRef = useRef<Map<string, ImageRegion>>(new Map());
+  // Fullscreen editor: spec id being edited, or null when closed.
+  const [fullscreenId, setFullscreenId] = useState<string | null>(null);
+  // Current spec id (for region store lookup / fullscreen open).
+  const currentId = current && typeof (current.spec as any)?.id === 'string'
+    ? (current.spec as any).id as string
+    : null;
+  function getRegionStore(id: string): RegionStore {
+    let s = regionStoresRef.current.get(id);
+    if (!s) {
+      s = emptyRegionStore();
+      regionStoresRef.current.set(id, s);
+    }
+    return s;
+  }
+  function handleRegionChange(id: string, region: ImageRegion | null) {
+    if (region) regionsRef.current.set(id, region);
+    else regionsRef.current.delete(id);
+  }
+  function closeFullscreen() {
+    setFullscreenId(null);
+  }
+  // The fullscreen editor spec, looked up by id across the whole history
+  // (not just `current`), so it stays put while the parent stays visible.
+  const fullscreenSpec = fullscreenId
+    ? specs.find(s => (s.spec as any)?.id === fullscreenId)
+    : undefined;
 
   // ── gateway socket — shared by the voice FAB and TTS playback ──────────
   // Voice gateway liveness: the socket alone is not enough (a dead gateway
@@ -307,9 +337,8 @@ function App() {
   // with stream_stop so the gateway attaches only these — never sweeps the
   // whole inbox (leftovers from other devices/sessions used to collide).
   const uploadedIdsRef = useRef<Set<string>>(new Set());
-  // Regions drawn on the currently displayed image, keyed by spec id.
-  // Only the newest spec's region is sent (one image on screen at a time).
-  const regionsRef = useRef<Map<string, ImageRegion>>(new Map());
+  // Region drawing state (regionStoresRef / regionsRef) is declared
+  // near the top of App, before getRegionStore is defined.
   const micStreamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const micNodeRef = useRef<ScriptProcessorNode | null>(null);
@@ -738,12 +767,11 @@ function App() {
         {current ? (
           <SpecRenderer
             spec={current.spec}
+            store={currentId ? getRegionStore(currentId) : undefined}
             onRegionChange={region => {
-              const id = (current.spec as any)?.id;
-              if (typeof id !== 'string') return;
-              if (region) regionsRef.current.set(id, region);
-              else regionsRef.current.delete(id);
+              if (currentId) handleRegionChange(currentId, region);
             }}
+            onOpenFullscreen={currentId ? () => setFullscreenId(currentId) : undefined}
           />
         ) : (
           <PixelSquid />
@@ -875,6 +903,21 @@ function App() {
           <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
         </button>
       </footer>
+      {/* Fullscreen image editor: grey circle ✕ on top, undo under it.
+          Drawing state is shared with the parent view (same RegionStore),
+          so closing preserves the region and the parent still shows it. */}
+      {fullscreenSpec && fullscreenId && (
+        <div className="region-fullscreen-overlay">
+          <SpecRenderer
+            spec={fullscreenSpec.spec}
+            store={getRegionStore(fullscreenId)}
+            onRegionChange={region => handleRegionChange(fullscreenId, region)}
+            onOpenFullscreen={undefined}
+            fullscreen
+            onClose={closeFullscreen}
+          />
+        </div>
+      )}
     </div>
   );
 }

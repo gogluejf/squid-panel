@@ -11,14 +11,22 @@
 // contour are the same pink everywhere, no matter how many times the
 // user passes over an area.
 //
-// Pointer events only (touch-action: none, so a swipe never scrolls the
-// panel). App's touch handlers ignore gestures starting on
+// Gesture rules:
+//   • 1 finger / mouse drag → draw a stroke
+//   • 2-finger pinch → zoom/pan the whole image (drawing pauses)
+//   • quick tap (1 finger, < 300ms, < 8px) → opens fullscreen editing
+// App's touch handlers ignore gestures starting on
 // `.region-canvas` / `.region-wrap` (see App.tsx).
+//
+// Drawing state lives in the caller-owned RegionStore (App), NOT in
+// this component. Mounting/unmounting (parent ⇄ fullscreen) never
+// loses strokes; `onChange` only emits, App mutates the store.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   normalizePoint,
   type ImageRegion,
+  type RegionStore,
   type Stroke,
   type StrokePoint,
 } from './regionGeometry';
@@ -28,30 +36,68 @@ export interface RegionCanvasProps {
   src: string;
   /** The image's real server path (spec `path`) — sent back with geometry. */
   path: string;
+  /** Caller-owned shared state (App's regionsRef entry). */
+  store: RegionStore;
   /** Called with the current region (or null when nothing drawn). */
   onChange: (region: ImageRegion | null) => void;
+  /** Tap-to-expand handler — only the parent view passes one. */
+  onOpenFullscreen?: () => void;
+  /** Fullscreen chrome: grey circle ✕ on top, undo below it. */
+  fullscreen?: boolean;
+  /** Fullscreen only: close the editor. */
+  onClose?: () => void;
 }
 
 const STROKE_WIDTH = 0.09; // normalized (fraction of image width) — wide brush
 const PINK = '#ff2d95';
 const PINK_ALPHA = 0.45;
+const TAP_MAX_MS = 300;
+const TAP_MAX_PX = 8;
+const MIN_SCALE = 1;
+const MAX_SCALE = 4;
 
-export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
+interface ViewTransform {
+  scale: number;
+  tx: number; // px offset of the image's top-left in wrap space
+  ty: number;
+}
+
+export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, fullscreen, onClose }: RegionCanvasProps) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const maskRef = useRef<HTMLCanvasElement | null>(null);
-  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
-  // Render-state mirror of "at least one finished stroke": the ✕ button
+  // View zoom/pan, local to this mount (fullscreen and parent each have
+  // their own; the drawing state is shared via `store`).
+  const viewRef = useRef<ViewTransform>({ scale: 1, tx: 0, ty: 0 });
+  // Render-state mirror of "at least one finished stroke": the undo button
   // must appear/disappear immediately, which a ref read during render
   // never triggers (it only updated on unrelated re-renders).
-  const [hasStrokes, setHasStrokes] = useState(false);
-  const strokesRef = useRef<Stroke[]>([]);
-  // Monotonic per-canvas index: every finished stroke gets one, never
-  // reused, so undo pops exactly the last drawn shape (3, then 2, then 1).
-  const nextStrokeIdRef = useRef(0);
+  const [hasStrokes, setHasStrokes] = useState(store.strokes.length > 0);
   const drawingRef = useRef<Stroke | null>(null);
+  // Per-pointer positions for pinch handling.
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ dist: number; mid: { x: number; y: number }; view: ViewTransform } | null>(null);
+  const tapRef = useRef<{ startX: number; startY: number; startT: number } | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const pathRef = useRef(path);
+  pathRef.current = path;
+  const fullscreenRef = useRef(!!fullscreen);
+  fullscreenRef.current = !!fullscreen;
+  const openRef = useRef(onOpenFullscreen);
+  openRef.current = onOpenFullscreen;
+
+  const applyView = useCallback(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const { scale, tx, ty } = viewRef.current;
+    wrap.style.transform = scale === 1
+      ? ''
+      : `translate(${tx}px, ${ty}px) scale(${scale})`;
+  }, []);
 
   // Rasterize every stroke (opaque) into the offscreen mask. The mask is
   // the region: union of thick bands, no alpha arithmetic.
@@ -91,7 +137,7 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
       ctx.lineWidth = stroke.width * w;
       ctx.stroke();
     };
-    for (const s of strokesRef.current) drawStroke(s);
+    for (const s of storeRef.current.strokes) drawStroke(s);
     if (drawingRef.current) drawStroke(drawingRef.current);
   }, []);
 
@@ -112,7 +158,7 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    if (!strokesRef.current.length && !drawingRef.current) return;
+    if (!storeRef.current.strokes.length && !drawingRef.current) return;
     rebuildMask(w, h, dpr);
     if (!maskRef.current) return;
     ctx.globalAlpha = PINK_ALPHA;
@@ -121,19 +167,25 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
   }, [rebuildMask]);
 
   const emit = useCallback(() => {
-    if (!natural || !strokesRef.current.length) {
+    const st = storeRef.current;
+    if (!st.natural || !st.strokes.length) {
       onChangeRef.current(null);
       return;
     }
     onChangeRef.current({
-      path,
-      width: natural.width,
-      height: natural.height,
-      strokes: strokesRef.current,
+      path: pathRef.current,
+      width: st.natural.width,
+      height: st.natural.height,
+      strokes: st.strokes,
     });
-  }, [natural, path]);
+  }, []);
 
-  // Size canvas when the image loads / resizes.
+  // When the shared store changes (e.g. undo pressed in the other view),
+  // refresh the local button state and repaint.
+  const strokesCount = store.strokes.length;
+  useEffect(() => { setHasStrokes(strokesCount > 0); redraw(); }, [strokesCount, redraw]);
+
+  // Resize → repaint at the new box. Zoom stays 1:1 with the box.
   useEffect(() => {
     const onResize = () => redraw();
     window.addEventListener('resize', onResize);
@@ -149,18 +201,57 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
   function onPointerDown(e: React.PointerEvent) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
+    canvasRef.current?.setPointerCapture(e.pointerId);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2) {
+      // Second finger → pinch. Cancel any in-flight stroke (a draw that
+      // was started before the second finger down is discarded).
+      const pts = [...pointersRef.current.values()];
+      pinchRef.current = {
+        dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+        mid: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 },
+        view: { ...viewRef.current },
+      };
+      drawingRef.current = null;
+      return;
+    }
     const p = pointFromEvent(e);
     if (!p) return;
-    canvasRef.current?.setPointerCapture(e.pointerId);
+    tapRef.current = { startX: e.clientX, startY: e.clientY, startT: performance.now() };
     drawingRef.current = { points: [p], width: STROKE_WIDTH };
-    // Show the ↩ on the FIRST stroke, immediately on pointer-down —
-    // not after release / focus loss. The user expects it while drawing.
     setHasStrokes(true);
     redraw();
   }
 
   function onPointerMove(e: React.PointerEvent) {
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (pinchRef.current && pointersRef.current.size === 2) {
+      const pts = [...pointersRef.current.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      const start = pinchRef.current;
+      const wrap = wrapRef.current;
+      if (!wrap) return;
+      const rect = wrap.getBoundingClientRect();
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE,
+        start.view.scale * (dist / Math.max(1, start.dist))));
+      // Keep the image point under the pinch midpoint fixed.
+      const sx = (start.mid.x - rect.left) / start.view.scale;
+      const sy = (start.mid.y - rect.top) / start.view.scale;
+      viewRef.current = {
+        scale,
+        tx: mid.x - rect.left - sx * scale,
+        ty: mid.y - rect.top - sy * scale,
+      };
+      applyView();
+      return;
+    }
     if (!drawingRef.current) return;
+    if (tapRef.current && Math.hypot(e.clientX - tapRef.current.startX, e.clientY - tapRef.current.startY) > TAP_MAX_PX) {
+      tapRef.current = null; // moved too far → it's a draw, not a tap
+    }
     const p = pointFromEvent(e);
     if (!p) return;
     const last = drawingRef.current.points[drawingRef.current.points.length - 1];
@@ -171,35 +262,67 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
   }
 
   function onPointerEnd(e: React.PointerEvent) {
-    if (!drawingRef.current) return;
     try { canvasRef.current?.releasePointerCapture(e.pointerId); } catch { /* noop */ }
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
+    if (pointersRef.current.size > 0) return; // still pinching
+    if (!drawingRef.current) return; // pinch cancelled the stroke already
     const finished = drawingRef.current;
     drawingRef.current = null;
-    // A lone tap (1 point) is not a region — drop it and hide the undo
-    // button again (only if nothing else is drawn).
+    // Quick, barely-moved press on the parent view = tap → fullscreen.
+    // The tap's single point is discarded (not a stroke).
+    if (tapRef.current) {
+      const dt = performance.now() - tapRef.current.startT;
+      const moved = Math.hypot(e.clientX - tapRef.current.startX, e.clientY - tapRef.current.startY);
+      const isTap = dt <= TAP_MAX_MS && moved <= TAP_MAX_PX;
+      tapRef.current = null;
+      if (isTap && !fullscreenRef.current && openRef.current) {
+        openRef.current();
+        redraw();
+        return;
+      }
+    }
+    tapRef.current = null;
+    // A lone tap (1 point) is not a region — drop it.
     if (finished.points.length >= 2) {
-      strokesRef.current = [...strokesRef.current, { ...finished, id: nextStrokeIdRef.current++ }];
+      const st = storeRef.current;
+      st.strokes = [...st.strokes, { ...finished, id: st.nextId++ }];
       setHasStrokes(true);
+      emit();
     } else {
-      setHasStrokes(strokesRef.current.length > 0);
+      setHasStrokes(storeRef.current.strokes.length > 0);
     }
     redraw();
-    emit();
   }
 
-  // Undo removes ONLY the last finished shape. When the list empties, the
-  // region is null again and the button disappears (same end state as the
-  // old ✕, reached one shape at a time).
+  // Undo removes ONLY the last finished shape, in the shared store.
+  // Empty list → emit null; the button disappears in both views.
   function undo() {
-    if (!strokesRef.current.length) return;
-    strokesRef.current = strokesRef.current.slice(0, -1);
-    setHasStrokes(strokesRef.current.length > 0);
+    const st = storeRef.current;
+    if (!st.strokes.length) return;
+    st.strokes = st.strokes.slice(0, -1);
+    setHasStrokes(st.strokes.length > 0);
     redraw();
     emit();
   }
 
+  const undoButton = hasStrokes ? (
+    <button
+      type="button"
+      className="region-undo-btn"
+      aria-label="Undo last drawn region"
+      title="Undo last region"
+      onClick={undo}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="region-undo-icon">
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5V17" />
+      </svg>
+    </button>
+  ) : null;
+
   return (
-    <div className="region-wrap">
+    <div className={`region-wrap${fullscreen ? ' region-fullscreen' : ''}`} ref={wrapRef}>
       <img
         ref={imgRef}
         className="media-image"
@@ -207,8 +330,12 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
         alt={`media: ${path}`}
         onLoad={e => {
           const img = e.currentTarget;
-          setNatural({ width: img.naturalWidth, height: img.naturalHeight });
+          const st = storeRef.current;
+          if (!st.natural) {
+            st.natural = { width: img.naturalWidth, height: img.naturalHeight };
+          }
           redraw();
+          emit();
         }}
       />
       <canvas
@@ -220,22 +347,22 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
       />
-      {hasStrokes && (
-        <button
-          type="button"
-          className="region-clear"
-          aria-label="Undo last drawn region"
-          title="Undo last region"
-          onClick={undo}
-        >
-          {/* Bold undo arrow: short arc (~90°) sweeping up into a
-              large arrowhead — the classic undo glyph, not a full circle. */}
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="region-undo-icon">
-            <path d="M9 14 4 9l5-5" />
-            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5V17" />
-          </svg>
-        </button>
-      )}
+      {fullscreen ? (
+        <>
+          {onClose && (
+            <button
+              type="button"
+              className="region-close-btn"
+              aria-label="Close image"
+              title="Close"
+              onClick={onClose}
+            >
+              ✕
+            </button>
+          )}
+          <div className="region-undo-slot">{undoButton}</div>
+        </>
+      ) : undoButton}
     </div>
   );
 }
