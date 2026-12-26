@@ -15,7 +15,7 @@
 // upload strip.
 
 import { useEffect, useRef, useState } from 'react';
-import { strokesToOutline, serializeRegion, type ImageRegion } from './regionGeometry';
+import { strokeOutlines, serializeRegion, type ImageRegion } from './regionGeometry';
 
 const MESSAGE_URL = `${window.location.protocol}//${window.location.hostname}:8820/message`;
 
@@ -83,10 +83,11 @@ export function TextComposer({
     // here, before any async gap, so a send that races a strip toggle
     // still closes whatever was open when the user pressed send.
     const wasAttachOpen = attachOpen;
+    // Current frame ONLY — other frames' regions are never delivered.
     const region = currentRegion ?? null;
-    const outline = region
-      ? strokesToOutline(region.strokes, region.width, region.height)
-      : null;
+    const outlines = region
+      ? strokeOutlines(region.strokes, region.width, region.height)
+      : [];
     waitForUploads(() => {
       const attachments = [...(uploadedIdsRef.current ?? [])];
       fetch(MESSAGE_URL, {
@@ -95,7 +96,7 @@ export function TextComposer({
         body: JSON.stringify({
           text: draft,
           attachments,
-          ...(outline ? { region: { ...serializeRegion(region!), outline } } : {}),
+          ...(outlines.length ? { region: { ...serializeRegion(region!), outlines } } : {}),
         }),
       })
         .then(async res => {

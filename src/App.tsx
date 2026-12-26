@@ -6,7 +6,7 @@ import { GatewayOfflineOverlay } from './components/GatewayOfflineOverlay';
 import { PixelSquid } from './components/PixelSquid';
 import { UploadStrip, AttachMenu } from './components/UploadStrip';
 import { TextComposer } from './components/TextComposer';
-import { strokesToOutline, serializeRegion, emptyRegionStore, type ImageRegion, type RegionStore } from './components/regionGeometry';
+import { strokeOutlines, serializeRegion, emptyRegionStore, type ImageRegion, type RegionStore } from './components/regionGeometry';
 
 // Voice gateway — the panel talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
@@ -511,10 +511,14 @@ function App() {
       const currentId = currentSpec && typeof (currentSpec.spec as any).id === 'string'
         ? (currentSpec.spec as any).id as string
         : null;
+      // Current frame ONLY — regions drawn on other frames are never
+      // delivered (they stay in regionsRef, keyed by spec id).
       const currentRegion = currentId ? regionsRef.current.get(currentId) ?? null : null;
-      const outline = currentRegion
-        ? strokesToOutline(currentRegion.strokes, currentRegion.width, currentRegion.height)
-        : null;
+      // One outline PER STROKE: disjoint second draws keep their own
+      // polygons (strokesToOutline's union mask drops all but the largest).
+      const outlines = currentRegion
+        ? strokeOutlines(currentRegion.strokes, currentRegion.width, currentRegion.height)
+        : [];
       // Send stream_stop with the attachment ids. The gateway replies with
       // {ok, detail} — we only close the strip when audio was actually
       // captured (ok + "wav dropped"), not on a mistap or empty stream.
@@ -544,7 +548,7 @@ function App() {
       voiceSend({
         cmd: 'stream_stop',
         attachments: [...uploadedIdsRef.current],
-        ...(outline ? { region: { ...serializeRegion(currentRegion!), outline } } : {}),
+        ...(outlines.length ? { region: { ...serializeRegion(currentRegion!), outlines } } : {}),
       });
     });
   }

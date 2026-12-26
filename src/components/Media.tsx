@@ -13,6 +13,8 @@ import type { ImageRegion, RegionStore } from './regionGeometry';
 
 export interface MediaProps {
   path: string;
+  /** The spec's unique id — passed through to RegionCanvas. */
+  specId?: string;
   /** Shared drawing state (App's regionsRef entry) — survives
    *  parent ⇄ fullscreen remounts. */
   store?: RegionStore;
@@ -62,7 +64,7 @@ function InvalidNote({ reason }: { reason: string }) {
   );
 }
 
-export function Media({ path, store, onRegionChange, onOpenFullscreen, fullscreen, onClose }: MediaProps) {
+export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, fullscreen, onClose }: MediaProps) {
   if (typeof path !== 'string' || path.trim() === '') {
     return <InvalidNote reason="invalid spec: `path` must be a non-empty string" />;
   }
@@ -100,6 +102,7 @@ export function Media({ path, store, onRegionChange, onOpenFullscreen, fullscree
         <RegionCanvas
           src={src}
           path={path}
+          specId={specId ?? ''}
           store={store}
           onChange={region => onRegionChange?.(region)}
           fullscreen={fullscreen}
@@ -113,6 +116,7 @@ export function Media({ path, store, onRegionChange, onOpenFullscreen, fullscree
           <RegionCanvas
             src={src}
             path={path}
+            specId={specId ?? ''}
             store={store}
             onChange={region => onRegionChange?.(region)}
             fullscreen={fullscreen}

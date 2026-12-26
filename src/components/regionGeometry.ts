@@ -51,6 +51,11 @@ export interface ImageRegion {
   height: number;
   /** The freehand strokes (normalized), in drawing order. */
   strokes: Stroke[];
+  /** The spec's unique id (server-assigned UUID). Key for the client
+   *  collection: regions stay keyed by frame until sent. Only the
+   *  CURRENT frame's region is delivered — other frames' regions are
+   *  never sent. */
+  specId: string;
 }
 
 /** Shared drawing state for one image, held OUTSIDE the mounted tree
@@ -273,6 +278,12 @@ export function rasterizeStrokes(
 /**
  * Full pipeline: strokes → mask → outline (normalized) → simplified →
  * real pixels. This is what gets sent with the message.
+ *
+ * NOTE: traceOutline returns only the LARGEST loop. Disjoint second
+ * strokes on the same image are merged into one mask and then dropped
+ * from the outline — the wire payload still carries every stroke, so
+ * the server can rebuild the true shape from `strokes`. See
+ * strokeOutlines for per-stroke outlines.
  */
 export function strokesToOutline(
   strokes: Stroke[], width: number, height: number,
@@ -289,9 +300,28 @@ export function strokesToOutline(
   return { points: toPixels(simplified, width, height), width, height };
 }
 
+/**
+ * One outline per stroke, each traced from its own mask. Disjoint
+ * strokes keep their own polygons (the union strokesToOutline loses).
+ * Strokes that produce no valid outline are omitted. Used at send
+ * time so a second, separate draw on the same image is delivered.
+ */
+export function strokeOutlines(
+  strokes: Stroke[], width: number, height: number,
+  resolution = 240,
+): RegionOutline[] {
+  const out: RegionOutline[] = [];
+  for (const stroke of strokes) {
+    const o = strokesToOutline([stroke], width, height, resolution);
+    if (o) out.push(o);
+  }
+  return out;
+}
+
 /** Serialize an ImageRegion for the wire (stable key order, no extras). */
 export function serializeRegion(region: ImageRegion): Record<string, unknown> {
   return {
+    specId: region.specId,
     path: region.path,
     width: region.width,
     height: region.height,

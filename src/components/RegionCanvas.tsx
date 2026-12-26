@@ -43,6 +43,8 @@ export interface RegionCanvasProps {
   src: string;
   /** The image's real server path (spec `path`) — sent back with geometry. */
   path: string;
+  /** The spec's unique id — keys the emitted region by frame. */
+  specId: string;
   /** Caller-owned shared state (App's regionsRef entry). */
   store: RegionStore;
   /** Called with the current region (or null when nothing drawn). */
@@ -57,7 +59,7 @@ const STROKE_WIDTH = 0.09; // normalized (fraction of image width) — wide brus
 const PINK = '#ff2d95';
 const PINK_ALPHA = 0.45;
 
-export function RegionCanvas({ src, path, store, onChange, fullscreen, onClose }: RegionCanvasProps) {
+export function RegionCanvas({ src, path, specId, store, onChange, fullscreen, onClose }: RegionCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const maskRef = useRef<HTMLCanvasElement | null>(null);
@@ -148,6 +150,7 @@ export function RegionCanvas({ src, path, store, onChange, fullscreen, onClose }
       return;
     }
     onChangeRef.current({
+      specId,
       path: pathRef.current,
       width: st.natural.width,
       height: st.natural.height,

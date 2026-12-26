@@ -45,7 +45,7 @@ export const SpecRenderer = memo(function SpecRenderer({ spec, store, onRegionCh
 
   // Keep local state scoped to one spec: a new question must not inherit
   // the previous question's answer, pending request, or error.
-  return <Renderer key={typeof record.id === 'string' ? record.id : undefined} {...props} store={store} onRegionChange={onRegionChange} onOpenFullscreen={onOpenFullscreen} fullscreen={fullscreen} onClose={onClose} />;
+  return <Renderer key={typeof record.id === 'string' ? record.id : undefined} {...props} specId={typeof record.id === 'string' ? record.id : undefined} store={store} onRegionChange={onRegionChange} onOpenFullscreen={onOpenFullscreen} fullscreen={fullscreen} onClose={onClose} />;
 });
 
 interface FallbackCardProps {
