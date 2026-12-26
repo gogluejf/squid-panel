@@ -25,6 +25,10 @@ export interface StrokePoint {
 }
 
 export interface Stroke {
+  /** Stable per-canvas index, monotonic in drawing order (0, 1, 2, …).
+   *  Assigned when the stroke finishes; never reused, so undo removes
+   *  exactly the last drawn shape. */
+  id: number;
   /** Polyline of normalized points, in drawing order. */
   points: StrokePoint[];
   /** Painted width in normalized units (relative to image width). */
@@ -275,6 +279,7 @@ export function serializeRegion(region: ImageRegion): Record<string, unknown> {
     width: region.width,
     height: region.height,
     strokes: region.strokes.map(s => ({
+      id: s.id,
       width: s.width,
       points: s.points.map(p => ({ x: p.x, y: p.y })),
     })),

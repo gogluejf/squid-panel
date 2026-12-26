@@ -46,6 +46,9 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
   // never triggers (it only updated on unrelated re-renders).
   const [hasStrokes, setHasStrokes] = useState(false);
   const strokesRef = useRef<Stroke[]>([]);
+  // Monotonic per-canvas index: every finished stroke gets one, never
+  // reused, so undo pops exactly the last drawn shape (3, then 2, then 1).
+  const nextStrokeIdRef = useRef(0);
   const drawingRef = useRef<Stroke | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -150,7 +153,7 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
     if (!p) return;
     canvasRef.current?.setPointerCapture(e.pointerId);
     drawingRef.current = { points: [p], width: STROKE_WIDTH };
-    // Show the ✕ on the FIRST stroke, immediately on pointer-down —
+    // Show the ↩ on the FIRST stroke, immediately on pointer-down —
     // not after release / focus loss. The user expects it while drawing.
     setHasStrokes(true);
     redraw();
@@ -172,23 +175,27 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
     try { canvasRef.current?.releasePointerCapture(e.pointerId); } catch { /* noop */ }
     const finished = drawingRef.current;
     drawingRef.current = null;
-    // A lone tap (1 point) is not a region — drop it and hide the ✕ again.
+    // A lone tap (1 point) is not a region — drop it and hide the undo
+    // button again (only if nothing else is drawn).
     if (finished.points.length >= 2) {
-      strokesRef.current = [...strokesRef.current, finished];
+      strokesRef.current = [...strokesRef.current, { ...finished, id: nextStrokeIdRef.current++ }];
       setHasStrokes(true);
     } else {
-      setHasStrokes(false);
+      setHasStrokes(strokesRef.current.length > 0);
     }
     redraw();
     emit();
   }
 
-  function clear() {
-    strokesRef.current = [];
-    drawingRef.current = null;
-    setHasStrokes(false);
+  // Undo removes ONLY the last finished shape. When the list empties, the
+  // region is null again and the button disappears (same end state as the
+  // old ✕, reached one shape at a time).
+  function undo() {
+    if (!strokesRef.current.length) return;
+    strokesRef.current = strokesRef.current.slice(0, -1);
+    setHasStrokes(strokesRef.current.length > 0);
     redraw();
-    onChangeRef.current(null);
+    emit();
   }
 
   return (
@@ -217,11 +224,11 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
         <button
           type="button"
           className="region-clear"
-          aria-label="Clear drawn regions"
-          title="Clear regions"
-          onClick={clear}
+          aria-label="Undo last drawn region"
+          title="Undo last region"
+          onClick={undo}
         >
-          ✕
+          ↩
         </button>
       )}
     </div>
