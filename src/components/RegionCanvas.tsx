@@ -67,6 +67,13 @@ export function RegionCanvas({ src, path, specId, store, onChange, fullscreen, o
   // must appear/disappear immediately, which a ref read during render
   // never triggers (it only updated on unrelated re-renders).
   const [hasStrokes, setHasStrokes] = useState(store.strokes.length > 0);
+  // The strokes array last painted by this canvas instance. The store
+  // mutates by replacing `store.strokes` with a fresh array on every
+  // draw/undo, so array IDENTITY (not length) is the only reliable
+  // "something changed" signal: undo-then-redraw keeps the count at 1→1
+  // but swaps the identity, and a length-only check left the parent
+  // showing the pre-undo trace after closing fullscreen.
+  const paintedRef = useRef(store.strokes);
   const drawingRef = useRef<Stroke | null>(null);
   const activePointerRef = useRef<number | null>(null); // the one drawing pointer
   const onChangeRef = useRef(onChange);
@@ -158,10 +165,21 @@ export function RegionCanvas({ src, path, specId, store, onChange, fullscreen, o
     });
   }, []);
 
-  // When the shared store changes (e.g. undo pressed in the other view),
-  // refresh the local button state and repaint.
-  const strokesCount = store.strokes.length;
-  useEffect(() => { setHasStrokes(strokesCount > 0); redraw(); }, [strokesCount, redraw]);
+  // Repaint whenever this instance re-renders with a REPLACED strokes
+  // array — the other mounted view (parent ⇄ fullscreen) drew or undid
+  // while this one was hidden. The dep is the array IDENTITY read during
+  // render: `store` itself never changes (same Map entry), and a
+  // length-only check misses undo→redraw (1→1) and left the parent
+  // showing the pre-undo trace after closing fullscreen.
+  // NOTE: the parent's canvas is `pointer-events:none` — App only
+  // re-renders it on `setFullscreenId` (open/close), so this effect
+  // repaints the parent on close, which is exactly when it must sync.
+  useEffect(() => {
+    if (store.strokes === paintedRef.current) return;
+    paintedRef.current = store.strokes;
+    setHasStrokes(store.strokes.length > 0);
+    redraw();
+  }, [store.strokes, redraw]);
 
   // Resize → repaint at the new box. Zoom stays 1:1 with the box.
   useEffect(() => {
@@ -222,6 +240,7 @@ export function RegionCanvas({ src, path, specId, store, onChange, fullscreen, o
     if (finished.points.length >= 2) {
       const st = storeRef.current;
       st.strokes = [...st.strokes, { ...finished, id: st.nextId++ }];
+      paintedRef.current = st.strokes;
       setHasStrokes(true);
       emit();
     } else {
@@ -244,6 +263,7 @@ export function RegionCanvas({ src, path, specId, store, onChange, fullscreen, o
     const st = storeRef.current;
     if (!st.strokes.length) return;
     st.strokes = st.strokes.slice(0, -1);
+    paintedRef.current = st.strokes;
     setHasStrokes(st.strokes.length > 0);
     redraw();
     emit();
