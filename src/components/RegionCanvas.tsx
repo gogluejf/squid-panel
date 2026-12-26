@@ -228,10 +228,11 @@ export function RegionCanvas({ src, path, onChange }: RegionCanvasProps) {
           title="Undo last region"
           onClick={undo}
         >
-          {/* Bold undo arrow, same stroke style as the attach-menu icons. */}
+          {/* Bold undo arrow: short arc (~90°) sweeping up into a
+              large arrowhead — the classic undo glyph, not a full circle. */}
           <svg viewBox="0 0 24 24" aria-hidden="true" className="region-undo-icon">
-            <path d="M3 12a9 9 0 1 0 2.63-6.36" />
-            <path d="M3 4v5h5" />
+            <path d="M9 14 4 9l5-5" />
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5V17" />
           </svg>
         </button>
       )}

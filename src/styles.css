@@ -2140,8 +2140,8 @@ body {
   z-index: 2;
 }
 
-/* Bold undo arrow, optically centered: the arrowhead sits above the
-   arc's middle, so nudge the glyph down a touch. */
+/* Bold undo arrow: the arc starts at the arrowhead (top-left) and ends
+   lower-right, so nudge the glyph right/up for optical centering. */
 .region-undo-icon {
   width: 20px;
   height: 20px;
@@ -2150,5 +2150,5 @@ body {
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transform: translateY(1px);
+  transform: translate(1px, -1px);
 }
