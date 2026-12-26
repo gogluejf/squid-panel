@@ -719,29 +719,9 @@ function App() {
         )}
       </main>
       {/* Mobile attach menu: popover above the nav when "+" is tapped on
-          touch. Picks camera/gallery → fires the strip's hidden inputs. */}
-      {attachMenuOpen && (
-        <div className="attach-menu-backdrop" onClick={() => setAttachMenuOpen(false)}>
-        <AttachMenu
-          onPick={kind => {
-            // Ensure the strip is mounted so its hidden inputs exist.
-            setAttachOpen(true);
-            // Defer one tick so the inputs are in the DOM, then fire.
-            setTimeout(() => {
-              if (kind === 'camera') openersRef.current?.camera();
-              else if (kind === 'photo') openersRef.current?.photo();
-              else openersRef.current?.files();
-            }, 0);
-          }}
-          onClose={() => setAttachMenuOpen(false)}
-        />
-        </div>
-      )}
-      {/* Upload strip renders AFTER the composer (DOM order) and has the
-          higher z-index, so when both are open the drop zone + chips are on
-          top and the composer stays visible underneath. Opening the composer
-          leaves the strip + chips intact; a confirmed send closes both
-          (see TextComposer). */}
+          touch. Picks camera/gallery → fires the strip's hidden inputs.
+          Rendered LAST (after the composer and upload strip) so the popover
+          is the topmost layer even before z-index is considered. */}
       {composerOpen && (
         <TextComposer
           attachOpen={attachOpen}
@@ -758,6 +738,23 @@ function App() {
           uploadedIdsRef={uploadedIdsRef}
           registerOpeners={o => { openersRef.current = o; }}
         />
+      )}
+      {attachMenuOpen && (
+        <div className="attach-menu-backdrop" onClick={() => setAttachMenuOpen(false)}>
+        <AttachMenu
+          onPick={kind => {
+            // Ensure the strip is mounted so its hidden inputs exist.
+            setAttachOpen(true);
+            // Defer one tick so the inputs are in the DOM, then fire.
+            setTimeout(() => {
+              if (kind === 'camera') openersRef.current?.camera();
+              else if (kind === 'photo') openersRef.current?.photo();
+              else openersRef.current?.files();
+            }, 0);
+          }}
+          onClose={() => setAttachMenuOpen(false)}
+        />
+        </div>
       )}
       <footer className="nav-space">
         <button

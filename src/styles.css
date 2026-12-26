@@ -1634,9 +1634,10 @@ body {
 
 .upload-strip {
   position: relative;
-  /* Above the text composer (z-index 30) and the attach-menu backdrop
-     (29), below the attach-menu popover (32). DOM order + these z-indices
-     guarantee the drop zone is on top whenever both bars are open. */
+  /* Above the text composer (z-index 30) and below the attach-menu
+     backdrop (32) / popover (33). DOM order + these z-indices guarantee
+     the drop zone is on top of the composer whenever both bars are open,
+     while the Camera/Photo/Files popover floats above everything. */
   z-index: 31;
   display: flex;
   align-items: center;
@@ -1885,7 +1886,7 @@ body {
   border: 1px solid rgba(196, 176, 150, 0.35);
   border-radius: 14px;
   padding: 10px;
-  z-index: 32;
+  z-index: 33;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
   animation: attach-menu-in 0.18s ease-out;
   min-width: 180px;
@@ -1961,7 +1962,9 @@ body {
 .attach-menu-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 29;
+  /* Above the composer (30) and the upload strip (31) so the tap-outside
+     close works over them — but BELOW the popover itself (33). */
+  z-index: 32;
   background: transparent;
 }
 
