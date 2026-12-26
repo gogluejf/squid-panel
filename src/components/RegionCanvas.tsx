@@ -12,9 +12,11 @@
 // user passes over an area.
 //
 // Gesture rules:
-//   • 1 finger / mouse drag → draw a stroke
+//   • Parent view: quick tap (1 finger, < 300ms, < 8px) → opens
+//     fullscreen. The parent never draws — it only displays strokes
+//     already drawn (and offers undo).
+//   • Fullscreen: 1 finger / mouse drag → draw a stroke
 //   • 2-finger pinch → zoom/pan the whole image (drawing pauses)
-//   • quick tap (1 finger, < 300ms, < 8px) → opens fullscreen editing
 // App's touch handlers ignore gestures starting on
 // `.region-canvas` / `.region-wrap` (see App.tsx).
 //
@@ -218,9 +220,14 @@ export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, ful
     const p = pointFromEvent(e);
     if (!p) return;
     tapRef.current = { startX: e.clientX, startY: e.clientY, startT: performance.now() };
-    drawingRef.current = { points: [p], width: STROKE_WIDTH };
-    setHasStrokes(true);
-    redraw();
+    // Parent view is display-only: track the tap, but start no stroke.
+    // Fullscreen starts a stroke immediately (single-point dot shows
+    // while drawing; a lone tap is dropped on release).
+    if (fullscreenRef.current) {
+      drawingRef.current = { points: [p], width: STROKE_WIDTH };
+      setHasStrokes(true);
+      redraw();
+    }
   }
 
   function onPointerMove(e: React.PointerEvent) {
@@ -266,24 +273,21 @@ export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, ful
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size < 2) pinchRef.current = null;
     if (pointersRef.current.size > 0) return; // still pinching
+    // Parent view: any pointer-up is a tap candidate — open fullscreen
+    // on a quick, barely-moved press; otherwise do nothing (no draw).
+    if (!fullscreenRef.current && tapRef.current) {
+      const dt = performance.now() - tapRef.current.startT;
+      const moved = Math.hypot(e.clientX - tapRef.current.startX, e.clientY - tapRef.current.startY);
+      tapRef.current = null;
+      if (dt <= TAP_MAX_MS && moved <= TAP_MAX_PX && openRef.current) {
+        openRef.current();
+      }
+      return;
+    }
     if (!drawingRef.current) return; // pinch cancelled the stroke already
     const finished = drawingRef.current;
     drawingRef.current = null;
-    // Quick, barely-moved press on the parent view = tap → fullscreen.
-    // The tap's single point is discarded (not a stroke).
-    if (tapRef.current) {
-      const dt = performance.now() - tapRef.current.startT;
-      const moved = Math.hypot(e.clientX - tapRef.current.startX, e.clientY - tapRef.current.startY);
-      const isTap = dt <= TAP_MAX_MS && moved <= TAP_MAX_PX;
-      tapRef.current = null;
-      if (isTap && !fullscreenRef.current && openRef.current) {
-        openRef.current();
-        redraw();
-        return;
-      }
-    }
-    tapRef.current = null;
-    // A lone tap (1 point) is not a region — drop it.
+    // A lone tap (1 point) in fullscreen is not a region — drop it.
     if (finished.points.length >= 2) {
       const st = storeRef.current;
       st.strokes = [...st.strokes, { ...finished, id: st.nextId++ }];
