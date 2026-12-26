@@ -737,17 +737,11 @@ function App() {
         />
         </div>
       )}
-      {attachOpen && (
-        <UploadStrip
-          onClose={() => setAttachOpen(false)}
-          pendingRef={uploadsPendingRef}
-          uploadedIdsRef={uploadedIdsRef}
-          registerOpeners={o => { openersRef.current = o; }}
-        />
-      )}
-      {/* Typed-message composer — full-width, sits OVER the upload strip
-          (z-index in CSS). Opening it leaves the strip + chips intact;
-          a confirmed send closes both (see TextComposer). */}
+      {/* Upload strip renders AFTER the composer (DOM order) and has the
+          higher z-index, so when both are open the drop zone + chips are on
+          top and the composer stays visible underneath. Opening the composer
+          leaves the strip + chips intact; a confirmed send closes both
+          (see TextComposer). */}
       {composerOpen && (
         <TextComposer
           attachOpen={attachOpen}
@@ -755,6 +749,14 @@ function App() {
           pendingRef={uploadsPendingRef}
           uploadedIdsRef={uploadedIdsRef}
           onClose={() => setComposerOpen(false)}
+        />
+      )}
+      {attachOpen && (
+        <UploadStrip
+          onClose={() => setAttachOpen(false)}
+          pendingRef={uploadsPendingRef}
+          uploadedIdsRef={uploadedIdsRef}
+          registerOpeners={o => { openersRef.current = o; }}
         />
       )}
       <footer className="nav-space">

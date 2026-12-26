@@ -1,10 +1,9 @@
 // TextComposer — the typed-message box, opened by the keyboard FAB.
 //
-// Full-width bar above the nav, OVER the upload strip (z-index above it),
-// occupying 100% of the panel width like the upload bar. Theme matches the
-// panel: plum bar (like .nav-space / .upload-strip), gold accent ring,
-// squid-teal textarea. Send = round button bottom-right only; Enter inserts
-// a line feed (plain <textarea> semantics, no send on Enter).
+// Full-width bar above the nav, stacked BELOW the upload strip: the
+// upload strip renders after it in DOM order and has the higher z-index,
+// so when both are open the drop zone + chips sit on top and the composer
+// stays visible underneath (100% of the panel width like the upload bar).
 //
 // Send waits for in-flight uploads (same 5 s bounded poll as the voice
 // path), then POSTs { text, attachments: [...ids] } to the gateway's

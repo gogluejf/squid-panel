@@ -1634,6 +1634,10 @@ body {
 
 .upload-strip {
   position: relative;
+  /* Above the text composer (z-index 30) and the attach-menu backdrop
+     (29), below the attach-menu popover (32). DOM order + these z-indices
+     guarantee the drop zone is on top whenever both bars are open. */
+  z-index: 31;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1881,7 +1885,7 @@ body {
   border: 1px solid rgba(196, 176, 150, 0.35);
   border-radius: 14px;
   padding: 10px;
-  z-index: 30;
+  z-index: 32;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
   animation: attach-menu-in 0.18s ease-out;
   min-width: 180px;
@@ -1976,13 +1980,14 @@ body {
 }
 
 /* ── Typed-message composer (keyboard FAB) ───────────────────────────────
-   Full-width bar above the nav, sitting OVER the upload strip (z-index
-   31 > strip's in-flow position, so both stay visible: chips above, text
-   below). Same plum bar as .nav-space / .upload-strip; gold accent matches
-   the FABs. Send = round gold button, bottom-right of the textarea. */
+   Stacked BELOW the upload strip: the strip renders after the composer
+   in DOM order and carries the higher z-index, so when both are open the
+   drop zone + chips sit on top and the textarea stays visible underneath.
+   Same plum bar as .nav-space / .upload-strip; gold accent matches the
+   FABs. Send = round gold button, bottom-right of the textarea. */
 .text-composer {
   position: relative;
-  z-index: 31;
+  z-index: 30;
   width: 100%;
   background: rgba(30, 20, 32, 0.97);
   border-top: 1px solid rgba(240, 192, 64, 0.35);
