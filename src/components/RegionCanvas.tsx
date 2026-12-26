@@ -12,11 +12,16 @@
 // user passes over an area.
 //
 // Gesture rules:
-//   • Parent view: quick tap (1 finger, < 300ms, < 8px) → opens
-//     fullscreen. The parent never draws — it only displays strokes
-//     already drawn (and offers undo).
-//   • Fullscreen: 1 finger / mouse drag → draw a stroke
-//   • 2-finger pinch → zoom/pan the whole image (drawing pauses)
+//   • Parent view: NO gesture handling at all. The overlay canvas is
+//     display-only (pointer-events:none) — taps fall through to the
+//     image, pinch/scroll behave exactly like any other panel spec
+//     (video, code, …). Opening fullscreen is Media's job (tap on the
+//     <img>), not this component's.
+//   • Fullscreen: 1 finger / mouse drag → draw a stroke, exclusively.
+//     2-finger pinch is normal browser page zoom (touch-action: none
+//     on the canvas, drawing pauses while a second pointer is down —
+//     the browser cancels the active pointer event and the stroke
+//     just stops recording; no pinch code of our own).
 // App's touch handlers ignore gestures starting on
 // `.region-canvas` / `.region-wrap` (see App.tsx).
 //
@@ -42,8 +47,6 @@ export interface RegionCanvasProps {
   store: RegionStore;
   /** Called with the current region (or null when nothing drawn). */
   onChange: (region: ImageRegion | null) => void;
-  /** Tap-to-expand handler — only the parent view passes one. */
-  onOpenFullscreen?: () => void;
   /** Fullscreen chrome: grey circle ✕ on top, undo below it. */
   fullscreen?: boolean;
   /** Fullscreen only: close the editor. */
@@ -53,53 +56,23 @@ export interface RegionCanvasProps {
 const STROKE_WIDTH = 0.09; // normalized (fraction of image width) — wide brush
 const PINK = '#ff2d95';
 const PINK_ALPHA = 0.45;
-const TAP_MAX_MS = 300;
-const TAP_MAX_PX = 8;
-const MIN_SCALE = 1;
-const MAX_SCALE = 4;
 
-interface ViewTransform {
-  scale: number;
-  tx: number; // px offset of the image's top-left in wrap space
-  ty: number;
-}
-
-export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, fullscreen, onClose }: RegionCanvasProps) {
-  const wrapRef = useRef<HTMLDivElement | null>(null);
+export function RegionCanvas({ src, path, store, onChange, fullscreen, onClose }: RegionCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const maskRef = useRef<HTMLCanvasElement | null>(null);
-  // View zoom/pan, local to this mount (fullscreen and parent each have
-  // their own; the drawing state is shared via `store`).
-  const viewRef = useRef<ViewTransform>({ scale: 1, tx: 0, ty: 0 });
   // Render-state mirror of "at least one finished stroke": the undo button
   // must appear/disappear immediately, which a ref read during render
   // never triggers (it only updated on unrelated re-renders).
   const [hasStrokes, setHasStrokes] = useState(store.strokes.length > 0);
   const drawingRef = useRef<Stroke | null>(null);
-  // Per-pointer positions for pinch handling.
-  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
-  const pinchRef = useRef<{ dist: number; mid: { x: number; y: number }; view: ViewTransform } | null>(null);
-  const tapRef = useRef<{ startX: number; startY: number; startT: number } | null>(null);
+  const activePointerRef = useRef<number | null>(null); // the one drawing pointer
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const storeRef = useRef(store);
   storeRef.current = store;
   const pathRef = useRef(path);
   pathRef.current = path;
-  const fullscreenRef = useRef(!!fullscreen);
-  fullscreenRef.current = !!fullscreen;
-  const openRef = useRef(onOpenFullscreen);
-  openRef.current = onOpenFullscreen;
-
-  const applyView = useCallback(() => {
-    const wrap = wrapRef.current;
-    if (!wrap) return;
-    const { scale, tx, ty } = viewRef.current;
-    wrap.style.transform = scale === 1
-      ? ''
-      : `translate(${tx}px, ${ty}px) scale(${scale})`;
-  }, []);
 
   // Rasterize every stroke (opaque) into the offscreen mask. The mask is
   // the region: union of thick bands, no alpha arithmetic.
@@ -201,64 +174,31 @@ export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, ful
   };
 
   function onPointerDown(e: React.PointerEvent) {
+    // Fullscreen only — the parent canvas has pointer-events:none, so
+    // this never fires there. preventDefault + capture: the drag is
+    // ours exclusively, no scroll/pan/zoom, exactly like before.
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    e.preventDefault();
-    canvasRef.current?.setPointerCapture(e.pointerId);
-    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointersRef.current.size === 2) {
-      // Second finger → pinch. Cancel any in-flight stroke (a draw that
-      // was started before the second finger down is discarded).
-      const pts = [...pointersRef.current.values()];
-      pinchRef.current = {
-        dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
-        mid: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 },
-        view: { ...viewRef.current },
-      };
+    if (activePointerRef.current !== null) {
+      // A second finger arrived: the browser cancels the active
+      // pointer event (pinch zoom). Drop the stroke; the browser
+      // will fire pointercancel for the first pointer.
       drawingRef.current = null;
       return;
     }
+    activePointerRef.current = e.pointerId;
+    e.preventDefault();
+    canvasRef.current?.setPointerCapture(e.pointerId);
     const p = pointFromEvent(e);
     if (!p) return;
-    tapRef.current = { startX: e.clientX, startY: e.clientY, startT: performance.now() };
-    // Parent view is display-only: track the tap, but start no stroke.
-    // Fullscreen starts a stroke immediately (single-point dot shows
-    // while drawing; a lone tap is dropped on release).
-    if (fullscreenRef.current) {
-      drawingRef.current = { points: [p], width: STROKE_WIDTH };
-      setHasStrokes(true);
-      redraw();
-    }
+    drawingRef.current = { points: [p], width: STROKE_WIDTH };
+    setHasStrokes(true);
+    redraw();
   }
 
   function onPointerMove(e: React.PointerEvent) {
-    if (pointersRef.current.has(e.pointerId)) {
-      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    }
-    if (pinchRef.current && pointersRef.current.size === 2) {
-      const pts = [...pointersRef.current.values()];
-      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
-      const start = pinchRef.current;
-      const wrap = wrapRef.current;
-      if (!wrap) return;
-      const rect = wrap.getBoundingClientRect();
-      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE,
-        start.view.scale * (dist / Math.max(1, start.dist))));
-      // Keep the image point under the pinch midpoint fixed.
-      const sx = (start.mid.x - rect.left) / start.view.scale;
-      const sy = (start.mid.y - rect.top) / start.view.scale;
-      viewRef.current = {
-        scale,
-        tx: mid.x - rect.left - sx * scale,
-        ty: mid.y - rect.top - sy * scale,
-      };
-      applyView();
-      return;
-    }
-    if (!drawingRef.current) return;
-    if (tapRef.current && Math.hypot(e.clientX - tapRef.current.startX, e.clientY - tapRef.current.startY) > TAP_MAX_PX) {
-      tapRef.current = null; // moved too far → it's a draw, not a tap
-    }
+    // Only the single active pointer draws. Anything else (second
+    // finger, pinch) is the browser's — ignore it.
+    if (e.pointerId !== activePointerRef.current || !drawingRef.current) return;
     const p = pointFromEvent(e);
     if (!p) return;
     const last = drawingRef.current.points[drawingRef.current.points.length - 1];
@@ -269,22 +209,10 @@ export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, ful
   }
 
   function onPointerEnd(e: React.PointerEvent) {
+    if (e.pointerId !== activePointerRef.current) return;
+    activePointerRef.current = null;
     try { canvasRef.current?.releasePointerCapture(e.pointerId); } catch { /* noop */ }
-    pointersRef.current.delete(e.pointerId);
-    if (pointersRef.current.size < 2) pinchRef.current = null;
-    if (pointersRef.current.size > 0) return; // still pinching
-    // Parent view: any pointer-up is a tap candidate — open fullscreen
-    // on a quick, barely-moved press; otherwise do nothing (no draw).
-    if (!fullscreenRef.current && tapRef.current) {
-      const dt = performance.now() - tapRef.current.startT;
-      const moved = Math.hypot(e.clientX - tapRef.current.startX, e.clientY - tapRef.current.startY);
-      tapRef.current = null;
-      if (dt <= TAP_MAX_MS && moved <= TAP_MAX_PX && openRef.current) {
-        openRef.current();
-      }
-      return;
-    }
-    if (!drawingRef.current) return; // pinch cancelled the stroke already
+    if (!drawingRef.current) return; // pinch cancelled it already
     const finished = drawingRef.current;
     drawingRef.current = null;
     // A lone tap (1 point) in fullscreen is not a region — drop it.
@@ -299,8 +227,16 @@ export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, ful
     redraw();
   }
 
+  function onPointerCancel(e: React.PointerEvent) {
+    // Pinch / browser interruption: end the stroke as-is, keep what
+    // was drawn so far (a 2-point+ partial stroke still counts).
+    if (e.pointerId !== activePointerRef.current) return;
+    activePointerRef.current = null;
+    drawingRef.current = null;
+  }
+
   // Undo removes ONLY the last finished shape, in the shared store.
-  // Empty list → emit null; the button disappears in both views.
+  // Empty list → emit null; the button disappears (fullscreen only).
   function undo() {
     const st = storeRef.current;
     if (!st.strokes.length) return;
@@ -310,7 +246,9 @@ export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, ful
     emit();
   }
 
-  const undoButton = hasStrokes ? (
+  // Undo lives ONLY in fullscreen now — the parent is display-only, and
+  // a second undo button there confused which view owns the draw.
+  const undoButton = fullscreen && hasStrokes ? (
     <button
       type="button"
       className="region-undo-btn"
@@ -326,7 +264,7 @@ export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, ful
   ) : null;
 
   return (
-    <div className={`region-wrap${fullscreen ? ' region-fullscreen' : ''}`} ref={wrapRef}>
+    <div className={`region-wrap${fullscreen ? ' region-fullscreen' : ''}`}>
       <img
         ref={imgRef}
         className="media-image"
@@ -344,12 +282,12 @@ export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, ful
       />
       <canvas
         ref={canvasRef}
-        className="region-canvas"
+        className={`region-canvas${fullscreen ? ' region-canvas-fullscreen' : ''}`}
         aria-label="Draw a highlight region on this image"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
+        onPointerCancel={onPointerCancel}
       />
       {fullscreen ? (
         <>
@@ -366,7 +304,7 @@ export function RegionCanvas({ src, path, store, onChange, onOpenFullscreen, ful
           )}
           <div className="region-undo-slot">{undoButton}</div>
         </>
-      ) : undoButton}
+      ) : null}
     </div>
   );
 }

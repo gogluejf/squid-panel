@@ -19,7 +19,7 @@ export interface MediaProps {
   /** Region store callback, passed by App so drawn highlights on this
    *  image are available to the voice/composer send paths. */
   onRegionChange?: (region: ImageRegion | null) => void;
-  /** Tap-to-expand handler (parent view only). */
+  /** Tap on the image (parent view) → open fullscreen. */
   onOpenFullscreen?: () => void;
   /** Fullscreen editor rendering. */
   fullscreen?: boolean;
@@ -93,17 +93,32 @@ export function Media({ path, store, onRegionChange, onOpenFullscreen, fullscree
   }
 
   if (ext !== null && IMAGE_EXTS.includes(ext)) {
-    return (
-      <section className="media">
+    // Fullscreen: bare image only — no frame, name, or download link.
+    // The parent view keeps the framed .media card.
+    if (fullscreen) {
+      return (
         <RegionCanvas
           src={src}
           path={path}
           store={store}
           onChange={region => onRegionChange?.(region)}
-          onOpenFullscreen={onOpenFullscreen}
           fullscreen={fullscreen}
           onClose={onClose}
         />
+      );
+    }
+    return (
+      <section className="media">
+        <div onClick={onOpenFullscreen}>
+          <RegionCanvas
+            src={src}
+            path={path}
+            store={store}
+            onChange={region => onRegionChange?.(region)}
+            fullscreen={fullscreen}
+            onClose={onClose}
+          />
+        </div>
         <p className="media-name">{name}</p>
         <a className="media-download" href={src} download={name}>Download</a>
       </section>
