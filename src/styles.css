@@ -1974,3 +1974,118 @@ body {
   color: #d6fbf6;
   filter: none;
 }
+
+/* ── Typed-message composer (keyboard FAB) ───────────────────────────────
+   Full-width bar above the nav, sitting OVER the upload strip (z-index
+   31 > strip's in-flow position, so both stay visible: chips above, text
+   below). Same plum bar as .nav-space / .upload-strip; gold accent matches
+   the FABs. Send = round gold button, bottom-right of the textarea. */
+.text-composer {
+  position: relative;
+  z-index: 31;
+  width: 100%;
+  background: rgba(30, 20, 32, 0.97);
+  border-top: 1px solid rgba(240, 192, 64, 0.35);
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  animation: upload-slide-in 0.18s ease-out;
+}
+
+.text-composer-input {
+  width: 100%;
+  min-height: 76px;
+  max-height: 40vh;
+  resize: vertical;
+  background: rgba(4, 16, 29, 0.85);
+  border: 1.5px solid rgba(240, 192, 64, 0.55);
+  border-radius: 12px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  padding: 10px 12px;
+  outline: none;
+}
+
+.text-composer-input:focus {
+  border-color: #f0c040;
+  box-shadow: 0 0 0 3px rgba(240, 192, 64, 0.15);
+}
+
+.text-composer-input::placeholder {
+  color: var(--ink-dim);
+}
+
+.text-composer-error {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: #ff8080;
+}
+
+.text-composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.text-composer-close {
+  background: none;
+  border: none;
+  color: var(--ink-dim);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 6px;
+}
+
+.text-composer-close:hover { color: var(--ink); }
+
+/* Round send button — bottom-right, gold ring like the voice FAB. */
+.text-composer-send {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(23, 24, 31, 0.97);
+  border: 2.5px solid #f0c040;
+  box-shadow: 0 0 0 4px rgba(240, 192, 64, 0.12), 0 4px 18px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.2s, border-color 0.2s, opacity 0.18s;
+}
+
+.text-composer-send svg {
+  width: 22px;
+  height: 22px;
+  stroke: #f0c040;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.text-composer-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .text-composer-send:not(:disabled):hover {
+    transform: scale(1.06);
+    border-color: #f08912;
+  }
+}
+
+.text-composer-send:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.text-composer-sending {
+  color: #f0c040;
+  font-size: 1.2rem;
+  line-height: 1;
+}

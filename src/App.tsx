@@ -5,6 +5,7 @@ import { VoiceOverlay } from './components/VoiceOverlay';
 import { GatewayOfflineOverlay } from './components/GatewayOfflineOverlay';
 import { PixelSquid } from './components/PixelSquid';
 import { UploadStrip, AttachMenu } from './components/UploadStrip';
+import { TextComposer } from './components/TextComposer';
 
 // Voice gateway — the panel talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
@@ -290,6 +291,9 @@ function App() {
   // {"cmd":"stream_result"} push and is shown on the panel itself.
   const [streaming, setStreaming] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
+  // Typed-message composer (keyboard FAB). Rendered above the upload strip;
+  // opening it does NOT close the strip (chips must stay visible while typing).
+  const [composerOpen, setComposerOpen] = useState(false);
   // Mobile: tapping "+" opens the Camera/Photo/Files popover instead of the
   // strip directly. The strip's hidden inputs are reached through this ref.
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
@@ -741,6 +745,18 @@ function App() {
           registerOpeners={o => { openersRef.current = o; }}
         />
       )}
+      {/* Typed-message composer — full-width, sits OVER the upload strip
+          (z-index in CSS). Opening it leaves the strip + chips intact;
+          a confirmed send closes both (see TextComposer). */}
+      {composerOpen && (
+        <TextComposer
+          attachOpen={attachOpen}
+          onCloseAttach={() => setAttachOpen(false)}
+          pendingRef={uploadsPendingRef}
+          uploadedIdsRef={uploadedIdsRef}
+          onClose={() => setComposerOpen(false)}
+        />
+      )}
       <footer className="nav-space">
         <button
           className="step-btn prev"
@@ -751,14 +767,38 @@ function App() {
         >
           <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
-        {/* Type — opens the typed-message box (POST /message). Placeholder
-            only for now: same 52px size as the attach button, keyboard icon. */}
+        {/* Attach "+" — on touch devices opens the Camera/Photo/Files
+            popover; on desktop toggles the upload strip directly. */}
+        <button
+          className="nav-fab attach"
+          type="button"
+          aria-label="Attach a file"
+          title="Attach a file"
+          onClick={() => {
+            const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+            if (touch) {
+              setAttachMenuOpen(o => !o);
+            } else {
+              setAttachOpen(o => !o);
+            }
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14" />
+            <path d="M5 12h14" />
+          </svg>
+        </button>
+
+        {/* Type — opens the typed-message composer (POST /message). Same
+            52px size as the attach button, keyboard icon. Toggle: tap again
+            while open closes it, draft discarded (like the strip's ✕). */}
         <button
           className="nav-fab type"
           type="button"
           aria-label="Type a message"
           title="Type a message"
-          onClick={() => buzz(15)}
+          aria-expanded={composerOpen}
+          onClick={() => { buzz(15); setComposerOpen(o => !o); }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="2" y="5" width="20" height="14" rx="2" />
@@ -783,27 +823,8 @@ function App() {
           <img src="/assets/squid-mark.png" alt="squid" />
         </button>
 
-        {/* Attach "+" — on touch devices opens the Camera/Photo/Files
-            popover; on desktop toggles the upload strip directly. */}
-        <button
-          className="nav-fab attach"
-          type="button"
-          aria-label="Attach a file"
-          title="Attach a file"
-          onClick={() => {
-            const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
-            if (touch) {
-              setAttachMenuOpen(o => !o);
-            } else {
-              setAttachOpen(o => !o);
-            }
-          }}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 5v14" />
-            <path d="M5 12h14" />
-          </svg>
-        </button>
+
+
         <button
           className="step-btn next"
           type="button"
