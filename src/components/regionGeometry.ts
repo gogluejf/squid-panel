@@ -318,17 +318,24 @@ export function strokeOutlines(
   return out;
 }
 
-/** Serialize an ImageRegion for the wire (stable key order, no extras). */
+/** Round a normalized coordinate to 4 decimals — sub-pixel accuracy even
+ *  at 6000px (≤0.3px error) while cutting the wire payload ~4×. */
+function round4(v: number): number {
+  return Math.round(v * 10000) / 10000;
+}
+
+/** Serialize an ImageRegion for the wire: {path, strokes} only.
+ *  Strokes are the source of truth — normalized polylines + brush width.
+ *  No outlines (the skill rasterizes/traces them), no width/height (the
+ *  skill reads the file at `path`), no specId (frame key, model noise).
+ *  Coordinates rounded to 4 decimals; stable key order, no extras. */
 export function serializeRegion(region: ImageRegion): Record<string, unknown> {
   return {
-    specId: region.specId,
     path: region.path,
-    width: region.width,
-    height: region.height,
     strokes: region.strokes.map(s => ({
       id: s.id,
-      width: s.width,
-      points: s.points.map(p => ({ x: p.x, y: p.y })),
+      width: round4(s.width),
+      points: s.points.map(p => ({ x: round4(p.x), y: round4(p.y) })),
     })),
   };
 }

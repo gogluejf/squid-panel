@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useSpecSocket } from './useSpecSocket';
+import { useSpecSocket, type SpecMessage } from './useSpecSocket';
 import { SpecRenderer } from './components/SpecRenderer';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { GatewayOfflineOverlay } from './components/GatewayOfflineOverlay';
 import { PixelSquid } from './components/PixelSquid';
 import { UploadStrip, AttachMenu } from './components/UploadStrip';
 import { TextComposer } from './components/TextComposer';
-import { strokeOutlines, serializeRegion, emptyRegionStore, type ImageRegion, type RegionStore } from './components/regionGeometry';
+import { serializeRegion, emptyRegionStore, type ImageRegion, type RegionStore } from './components/regionGeometry';
 
 // Voice gateway — the panel talks to it DIRECTLY over its WebSocket control
 // channel (no spec-server middleman, no CLI bridge). Port 8820, same host
@@ -53,7 +53,17 @@ function App() {
   const regionStoresRef = useRef<Map<string, RegionStore>>(new Map());
   const regionsRef = useRef<Map<string, ImageRegion>>(new Map());
   // Fullscreen editor: spec id being edited, or null when closed.
+  // The spec is SNAPSHOTTED at open time — looking it up live in `specs`
+  // made a history flush (setSpecs([]) + replay) unmount the editor
+  // mid-draw, then remount it: the white flash. The snapshot never
+  // depends on the live history array.
   const [fullscreenId, setFullscreenId] = useState<string | null>(null);
+  const [fullscreenSnapshot, setFullscreenSnapshot] = useState<SpecMessage | null>(null);
+  // Backdrop-tap bookkeeping: a press that STARTS on the overlay itself.
+  // Close only if the release also lands on the overlay itself (see
+  // onBackdropPointerUp) — that single rule keeps drawing, undo and ✕
+  // from ever triggering a backdrop close.
+  const backdropDownRef = useRef<{ id: number; x: number; y: number } | null>(null);
   // Current spec id (for region store lookup / fullscreen open).
   const currentId = current && typeof (current.spec as any)?.id === 'string'
     ? (current.spec as any).id as string
@@ -70,14 +80,57 @@ function App() {
     if (region) regionsRef.current.set(id, region);
     else regionsRef.current.delete(id);
   }
+  // Consume a delivered region: clear the SEND snapshot AND the painted
+  // strokes in the shared store. Clearing only regionsRef left the old
+  // strokes in the store, so the canvas kept painting them after send.
+  // A ref mutation alone never triggers React — App re-renders on send
+  // (mic/composer state), and each canvas's strokes-identity effect then
+  // repaints from the emptied store.
+  function clearRegion(id: string) {
+    regionsRef.current.delete(id);
+    const st = regionStoresRef.current.get(id);
+    if (st && st.strokes.length) {
+      st.strokes = [];
+      st.nextId = 0;
+    }
+  }
+  function openFullscreen(spec: SpecMessage) {
+    setFullscreenId((spec.spec as any)?.id as string);
+    setFullscreenSnapshot(spec);
+  }
   function closeFullscreen() {
     setFullscreenId(null);
+    setFullscreenSnapshot(null);
+    backdropDownRef.current = null;
   }
-  // The fullscreen editor spec, looked up by id across the whole history
-  // (not just `current`), so it stays put while the parent stays visible.
-  const fullscreenSpec = fullscreenId
-    ? specs.find(s => (s.spec as any)?.id === fullscreenId)
-    : undefined;
+  // Backdrop close, on POINTER events — never on `click`. `click` fires
+  // AFTER pointerup, and undo removes the last stroke in that window:
+  // the button unmounts before the click arrives, the click lands on the
+  // overlay, and the fullscreen closed (the white flash). So the only
+  // thing that may close is a press that started AND ended on the
+  // overlay ITSELF (e.currentTarget) — never on a child. A press that
+  // starts on the image/canvas/buttons never registers here at all,
+  // because those elements are pointer-events:auto children of the
+  // wrap and the press targets them, not the overlay.
+  function onBackdropPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    backdropDownRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  }
+  function onBackdropPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    const down = backdropDownRef.current;
+    backdropDownRef.current = null;
+    if (!down || down.id !== e.pointerId) return;
+    // `e.target` must be the overlay itself — a press on the image,
+    // canvas, ✕ or undo bubbled up with a different target and is NOT a
+    // backdrop tap. Also require it to be a TAP (little movement), so a
+    // drag across the blurred backdrop (scroll/pinch) never closes.
+    if (e.target !== e.currentTarget) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
+    closeFullscreen();
+  }
+  function onBackdropPointerCancel(e: React.PointerEvent<HTMLDivElement>) {
+    if (backdropDownRef.current?.id === e.pointerId) backdropDownRef.current = null;
+  }
 
   // ── gateway socket — shared by the voice FAB and TTS playback ──────────
   // Voice gateway liveness: the socket alone is not enough (a dead gateway
@@ -506,19 +559,15 @@ function App() {
     // whole inbox (fixes leftovers/cross-device collisions).
     waitForUploads(() => {
       // Send stream_stop with the attachment ids AND any regions drawn on
-      // the current image (outline computed here, at send time, from the
-      // stored strokes — the mask is never kept in React state).
+      // the current image — strokes only (path + strokes). The skill
+      // rasterizes/traces outlines itself; no outline, dims, or specId
+      // on the wire.
       const currentId = currentSpec && typeof (currentSpec.spec as any).id === 'string'
         ? (currentSpec.spec as any).id as string
         : null;
       // Current frame ONLY — regions drawn on other frames are never
       // delivered (they stay in regionsRef, keyed by spec id).
       const currentRegion = currentId ? regionsRef.current.get(currentId) ?? null : null;
-      // One outline PER STROKE: disjoint second draws keep their own
-      // polygons (strokesToOutline's union mask drops all but the largest).
-      const outlines = currentRegion
-        ? strokeOutlines(currentRegion.strokes, currentRegion.width, currentRegion.height)
-        : [];
       // Send stream_stop with the attachment ids. The gateway replies with
       // {ok, detail} — we only close the strip when audio was actually
       // captured (ok + "wav dropped"), not on a mistap or empty stream.
@@ -539,7 +588,7 @@ function App() {
             // capture can send them — clearing here would strand the upload.
             if (d.ok && d.captured === true) {
               uploadedIdsRef.current.clear();
-              if (currentId) regionsRef.current.delete(currentId);
+              if (currentId) clearRegion(currentId);
             }
           }
         } catch { /* ignore */ }
@@ -548,7 +597,7 @@ function App() {
       voiceSend({
         cmd: 'stream_stop',
         attachments: [...uploadedIdsRef.current],
-        ...(outlines.length ? { region: { ...serializeRegion(currentRegion!), outlines } } : {}),
+        ...(currentRegion ? { region: serializeRegion(currentRegion) } : {}),
       });
     });
   }
@@ -775,7 +824,7 @@ function App() {
             onRegionChange={region => {
               if (currentId) handleRegionChange(currentId, region);
             }}
-            onOpenFullscreen={currentId ? () => setFullscreenId(currentId) : undefined}
+            onOpenFullscreen={currentId && current ? () => openFullscreen(current) : undefined}
           />
         ) : (
           <PixelSquid />
@@ -798,7 +847,7 @@ function App() {
           }
           onRegionConsumed={() => {
             if (current && typeof (current.spec as any).id === 'string') {
-              regionsRef.current.delete((current.spec as any).id as string);
+              clearRegion((current.spec as any).id as string);
             }
           }}
           onClose={() => setComposerOpen(false)}
@@ -909,11 +958,20 @@ function App() {
       </footer>
       {/* Fullscreen image editor: grey circle ✕ on top, undo under it.
           Drawing state is shared with the parent view (same RegionStore),
-          so closing preserves the region and the parent still shows it. */}
-      {fullscreenSpec && fullscreenId && (
-        <div className="region-fullscreen-overlay">
+          so closing preserves the region and the parent still shows it.
+          Tap on the blurred backdrop (empty space around the image)
+          closes too — but ONLY a tap that starts and ends on the overlay
+          itself (onBackdropPointerUp); taps on the image, ✕ or undo
+          never reach that rule. */}
+      {fullscreenSnapshot && fullscreenId && (
+        <div
+          className="region-fullscreen-overlay"
+          onPointerDown={onBackdropPointerDown}
+          onPointerUp={onBackdropPointerUp}
+          onPointerCancel={onBackdropPointerCancel}
+        >
           <SpecRenderer
-            spec={fullscreenSpec.spec}
+            spec={fullscreenSnapshot.spec}
             store={getRegionStore(fullscreenId)}
             onRegionChange={region => handleRegionChange(fullscreenId, region)}
             onOpenFullscreen={undefined}

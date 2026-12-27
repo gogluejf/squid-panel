@@ -15,7 +15,7 @@
 // upload strip.
 
 import { useEffect, useRef, useState } from 'react';
-import { strokeOutlines, serializeRegion, type ImageRegion } from './regionGeometry';
+import { serializeRegion, type ImageRegion } from './regionGeometry';
 
 const MESSAGE_URL = `${window.location.protocol}//${window.location.hostname}:8820/message`;
 
@@ -84,10 +84,8 @@ export function TextComposer({
     // still closes whatever was open when the user pressed send.
     const wasAttachOpen = attachOpen;
     // Current frame ONLY — other frames' regions are never delivered.
+    // Strokes only: the skill rasterizes/traces outlines itself.
     const region = currentRegion ?? null;
-    const outlines = region
-      ? strokeOutlines(region.strokes, region.width, region.height)
-      : [];
     waitForUploads(() => {
       const attachments = [...(uploadedIdsRef.current ?? [])];
       fetch(MESSAGE_URL, {
@@ -96,7 +94,7 @@ export function TextComposer({
         body: JSON.stringify({
           text: draft,
           attachments,
-          ...(outlines.length ? { region: { ...serializeRegion(region!), outlines } } : {}),
+          ...(region ? { region: serializeRegion(region) } : {}),
         }),
       })
         .then(async res => {
