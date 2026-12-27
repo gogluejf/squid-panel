@@ -95,9 +95,8 @@ def validate_spec(spec):
 
 def _validate_flow(spec):
     """Flow: `nodes` is an array of {id, label?, state?, color?} and
-    `edges` an array of {from, to, color?, label?}. `label` on an edge is
-    optional short text rendered at the edge midpoint; when present it must
-    be a string. Node ids must be unique non-empty strings."""
+    `edges` an array of {from, to, color?}. TB only. Node ids must be
+    unique non-empty strings."""
     nodes = spec.get('nodes')
     if not isinstance(nodes, list) or not nodes:
         return 'flow: "nodes" must be a non-empty array of {id, label?, state?, color?}'
@@ -112,14 +111,16 @@ def _validate_flow(spec):
             return f'flow: nodes[{i}].label must be a string'
         if 'state' in node and node['state'] not in ('pending', 'active', 'done', 'error'):
             return f'flow: nodes[{i}].state must be one of pending|active|done|error'
+    if spec.get('direction', 'TB') != 'TB':
+        return 'flow: "direction" must be "TB" (top-to-bottom only; LR removed)'
     edges = spec.get('edges', [])
     if not isinstance(edges, list):
-        return 'flow: "edges" must be an array of {from, to, color?, label?}'
+        return 'flow: "edges" must be an array of {from, to, color?}'
     for i, edge in enumerate(edges):
         if not isinstance(edge, dict) or not isinstance(edge.get('from'), str) or not isinstance(edge.get('to'), str):
             return f'flow: edges[{i}] must be an object with string "from" and "to"'
-        if 'label' in edge and not isinstance(edge['label'], str):
-            return f'flow: edges[{i}].label must be a string (optional short text at the edge midpoint)'
+        if 'label' in edge:
+            return f'flow: edges[{i}] must not carry a "label" — edge labels are removed (plain arrows only)'
         if edge['from'] not in seen or edge['to'] not in seen:
             return f'flow: edges[{i}] references an unknown node id (from={edge["from"]!r}, to={edge["to"]!r})'
     return None
