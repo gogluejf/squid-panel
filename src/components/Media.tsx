@@ -8,6 +8,7 @@
 // File type is auto-detected from the extension (case-insensitive), after
 // stripping any query string or fragment from the path.
 
+import { useState } from 'react';
 import { RegionCanvas } from './RegionCanvas';
 import type { ImageRegion, RegionStore } from './regionGeometry';
 
@@ -31,6 +32,10 @@ export interface MediaProps {
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
 const AUDIO_EXTS = ['mp3', 'wav', 'ogg'];
 const VIDEO_EXTS = ['mp4', 'webm'];
+// PDF renders in the browser's built-in viewer — a plain file type like
+// the others, NOT a spec type (html stays separate: trusted sanitized
+// markup, not a file). No fullscreen editor, no RegionCanvas.
+const DOCUMENT_EXTS = ['pdf'];
 
 // Extract the extension from a path, ignoring query strings and fragments.
 // Returns the lowercased extension, or null if there is none.
@@ -65,6 +70,9 @@ function InvalidNote({ reason }: { reason: string }) {
 }
 
 export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, fullscreen, onClose }: MediaProps) {
+  // Natural dimensions, read off the loaded element (img/video) — never
+  // guessed from the display box. null until the element fires load.
+  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   if (typeof path !== 'string' || path.trim() === '') {
     return <InvalidNote reason="invalid spec: `path` must be a non-empty string" />;
   }
@@ -95,7 +103,7 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
   }
 
   if (ext !== null && IMAGE_EXTS.includes(ext)) {
-    // Fullscreen: bare image only — no frame, name, or download link.
+    // Fullscreen: bare image only — no frame, name, info, or download link.
     // The parent view keeps the framed .media card.
     if (fullscreen) {
       return (
@@ -105,6 +113,7 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
           specId={specId ?? ''}
           store={store}
           onChange={region => onRegionChange?.(region)}
+          onDims={d => setDims(d)}
           fullscreen={fullscreen}
           onClose={onClose}
         />
@@ -119,10 +128,21 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
             specId={specId ?? ''}
             store={store}
             onChange={region => onRegionChange?.(region)}
+            onDims={d => setDims(d)}
             fullscreen={fullscreen}
             onClose={onClose}
           />
         </div>
+        <p className="media-name">{name}</p>
+        {dims && <p className="media-info">{dims.w} × {dims.h}</p>}
+        <a className="media-download" href={src} download={name}>Download</a>
+      </section>
+    );
+  }
+  if (ext !== null && DOCUMENT_EXTS.includes(ext)) {
+    return (
+      <section className="media">
+        <iframe className="media-document" title={name} src={src} />
         <p className="media-name">{name}</p>
         <a className="media-download" href={src} download={name}>Download</a>
       </section>
@@ -142,10 +162,21 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
   if (ext !== null && VIDEO_EXTS.includes(ext)) {
     return (
       <section className="media">
-        <video className="media-video" controls src={src}>
+        <video
+          className="media-video"
+          controls
+          src={src}
+          onLoadedMetadata={e => {
+            const v = e.currentTarget;
+            if (v.videoWidth > 0 && v.videoHeight > 0) {
+              setDims({ w: v.videoWidth, h: v.videoHeight });
+            }
+          }}
+        >
           Video not supported: {path}
         </video>
         <p className="media-name">{name}</p>
+        {dims && <p className="media-info">{dims.w} × {dims.h}</p>}
         <a className="media-download" href={src} download={name}>Download</a>
       </section>
     );
@@ -156,7 +187,7 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
       reason={
         ext === null
           ? `unsupported media: no file extension in path "${path}"`
-          : `unsupported media type: ".${ext}" — supported: images (${IMAGE_EXTS.join(', ')}), audio (${AUDIO_EXTS.join(', ')}), video (${VIDEO_EXTS.join(', ')})`
+          : `unsupported media type: ".${ext}" — supported: images (${IMAGE_EXTS.join(', ')}), audio (${AUDIO_EXTS.join(', ')}), video (${VIDEO_EXTS.join(', ')}), documents (${DOCUMENT_EXTS.join(', ')})`
       }
     />
   );

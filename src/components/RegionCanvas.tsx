@@ -49,6 +49,8 @@ export interface RegionCanvasProps {
   store: RegionStore;
   /** Called with the current region (or null when nothing drawn). */
   onChange: (region: ImageRegion | null) => void;
+  /** Called when the <img> loads, with its natural dimensions. */
+  onDims?: (dims: { w: number; h: number }) => void;
   /** Fullscreen chrome: grey circle ✕ on top, undo below it. */
   fullscreen?: boolean;
   /** Fullscreen only: close the editor. */
@@ -59,7 +61,7 @@ const STROKE_WIDTH = 0.09; // normalized (fraction of image width) — wide brus
 const PINK = '#ff2d95';
 const PINK_ALPHA = 0.45;
 
-export function RegionCanvas({ src, path, specId, store, onChange, fullscreen, onClose }: RegionCanvasProps) {
+export function RegionCanvas({ src, path, specId, store, onChange, onDims, fullscreen, onClose }: RegionCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const maskRef = useRef<HTMLCanvasElement | null>(null);
@@ -78,6 +80,8 @@ export function RegionCanvas({ src, path, specId, store, onChange, fullscreen, o
   const activePointerRef = useRef<number | null>(null); // the one drawing pointer
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onDimsRef = useRef(onDims);
+  onDimsRef.current = onDims;
   const storeRef = useRef(store);
   storeRef.current = store;
   const pathRef = useRef(path);
@@ -299,6 +303,7 @@ export function RegionCanvas({ src, path, specId, store, onChange, fullscreen, o
           if (!st.natural) {
             st.natural = { width: img.naturalWidth, height: img.naturalHeight };
           }
+          onDimsRef.current?.({ w: img.naturalWidth, h: img.naturalHeight });
           redraw();
           emit();
         }}
