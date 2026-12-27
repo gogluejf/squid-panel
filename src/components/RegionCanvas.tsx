@@ -18,10 +18,10 @@
 //     (video, code, …). Opening fullscreen is Media's job (tap on the
 //     <img>), not this component's.
 //   • Fullscreen: 1 finger / mouse drag → draw a stroke, exclusively.
-//     2-finger pinch is normal browser page zoom (touch-action: none
-//     on the canvas, drawing pauses while a second pointer is down —
-//     the browser cancels the active pointer event and the stroke
-//     just stops recording; no pinch code of our own).
+//     2-finger pinch is normal browser page zoom. The canvas uses
+//     touch-action: pinch-zoom, so a second finger takes over from
+//     the browser (pointercancel) and the in-flight stroke aborts
+//     without committing. No pinch code of our own.
 // App's touch handlers ignore gestures starting on
 // `.region-canvas` / `.region-wrap` (see App.tsx).
 //
@@ -156,15 +156,20 @@ export function RegionCanvas({ src, path, specId, store, onChange, onDims, fulls
 
   const emit = useCallback(() => {
     const st = storeRef.current;
-    if (!st.natural || !st.strokes.length) {
+    // Gate on strokes only — `natural` is set in the same onLoad that
+    // first calls emit(), but the fullscreen <img> is a FRESH element:
+    // if it loads from cache before storeRef/natural syncs, emit() used
+    // to return null and the drawn region never reached App. Strokes
+    // alone are enough to emit; natural dims are now wire-irrelevant.
+    if (!st.strokes.length) {
       onChangeRef.current(null);
       return;
     }
     onChangeRef.current({
       specId,
       path: pathRef.current,
-      width: st.natural.width,
-      height: st.natural.height,
+      width: st.natural?.width ?? 0,
+      height: st.natural?.height ?? 0,
       strokes: st.strokes,
     });
   }, []);
@@ -200,8 +205,13 @@ export function RegionCanvas({ src, path, specId, store, onChange, onDims, fulls
 
   function onPointerDown(e: React.PointerEvent) {
     // Fullscreen only — the parent canvas has pointer-events:none, so
-    // this never fires there. preventDefault + capture: the drag is
-    // ours exclusively, no scroll/pan/zoom, exactly like before.
+    // this never fires there. NO setPointerCapture: capturing the
+    // pointer pins every later event (including the browser's pinch
+    // takeover) to the canvas and defeats pinch-zoom. With
+    // touch-action: pinch-zoom the browser fires pointercancel on the
+    // first pointer as soon as a second finger lands — see
+    // onPointerCancel. A second finger that somehow reaches us first
+    // also aborts the stroke, never draws.
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     if (activePointerRef.current !== null) {
       // A second finger arrived: the browser cancels the active
@@ -212,7 +222,6 @@ export function RegionCanvas({ src, path, specId, store, onChange, onDims, fulls
     }
     activePointerRef.current = e.pointerId;
     e.preventDefault();
-    canvasRef.current?.setPointerCapture(e.pointerId);
     const p = pointFromEvent(e);
     if (!p) return;
     drawingRef.current = { points: [p], width: STROKE_WIDTH };
@@ -236,7 +245,6 @@ export function RegionCanvas({ src, path, specId, store, onChange, onDims, fulls
   function onPointerEnd(e: React.PointerEvent) {
     if (e.pointerId !== activePointerRef.current) return;
     activePointerRef.current = null;
-    try { canvasRef.current?.releasePointerCapture(e.pointerId); } catch { /* noop */ }
     if (!drawingRef.current) return; // pinch cancelled it already
     const finished = drawingRef.current;
     drawingRef.current = null;
@@ -254,23 +262,51 @@ export function RegionCanvas({ src, path, specId, store, onChange, onDims, fulls
   }
 
   function onPointerCancel(e: React.PointerEvent) {
-    // Pinch / browser interruption: end the stroke as-is, keep what
-    // was drawn so far (a 2-point+ partial stroke still counts).
+    // Pinch / browser interruption: ABORT the in-flight stroke — do
+    // NOT commit it. The first pointer's pointerup is never delivered
+    // when the browser takes over for pinch, so committing here would
+    // leave a stray stroke from the pinch start. Discard, clear the
+    // preview, done. The next single-finger press starts fresh.
     if (e.pointerId !== activePointerRef.current) return;
     activePointerRef.current = null;
     drawingRef.current = null;
+    redraw();
   }
 
   // Undo removes ONLY the last finished shape, in the shared store.
   // Empty list → emit null; the button disappears (fullscreen only).
+  // pointerdown+pointerup, NOT click: `click` fires AFTER pointerup,
+  // and when undo removes the LAST stroke the button unmounts in the
+  // same commit — the click then lands on whatever is underneath and
+  // the fullscreen closed (the white flash). Acting on pointerup, while
+  // the button still exists, with an explicit stroke guard, means the
+  // button can never disappear from under its own click.
+  const undoGuardRef = useRef(false);
+  function onUndoPointerDown(e: React.PointerEvent) {
+    // Belt and braces: never let a button press leak anywhere else.
+    e.preventDefault();
+    e.stopPropagation();
+  }
   function undo() {
-    const st = storeRef.current;
-    if (!st.strokes.length) return;
-    st.strokes = st.strokes.slice(0, -1);
-    paintedRef.current = st.strokes;
-    setHasStrokes(st.strokes.length > 0);
-    redraw();
-    emit();
+    if (undoGuardRef.current) return;
+    undoGuardRef.current = true;
+    try {
+      const st = storeRef.current;
+      if (!st.strokes.length) return;
+      st.strokes = st.strokes.slice(0, -1);
+      paintedRef.current = st.strokes;
+      setHasStrokes(st.strokes.length > 0);
+      redraw();
+      emit();
+    } finally {
+      // Reset after this press settles — the next press is a new gesture.
+      setTimeout(() => { undoGuardRef.current = false; }, 0);
+    }
+  }
+  function onUndoPointerUp(e: React.PointerEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    undo();
   }
 
   // Undo lives ONLY in fullscreen now — the parent is display-only, and
@@ -281,7 +317,9 @@ export function RegionCanvas({ src, path, specId, store, onChange, onDims, fulls
       className="region-undo-btn"
       aria-label="Undo last drawn region"
       title="Undo last region"
-      onClick={undo}
+      onPointerDown={onUndoPointerDown}
+      onPointerUp={onUndoPointerUp}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" className="region-undo-icon">
         <path d="M9 14 4 9l5-5" />

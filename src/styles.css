@@ -2110,9 +2110,9 @@ body {
    Layered exactly over the <img>: same box, canvas on top, pointer events
    own the drag. App ignores .region-* for navigation swipes.
 
-   Fullscreen: touch-action:none + preventDefault on the canvas — 1-finger
-   drags draw exclusively (no scroll/pan/zoom of the overlay), and a
-   second finger cancels the stroke so pinch zooms the page normally.
+   Fullscreen: touch-action: pinch-zoom on the canvas. 1-finger drags
+   draw exclusively (no scroll/pan — pinch-zoom allows neither), and a
+   second finger takes over for browser page zoom, cancelling the stroke.
    Parent: the canvas is pointer-events:none (display-only), so pinch
    and taps hit the <img> exactly like any other spec. */
 .region-wrap {
@@ -2131,7 +2131,12 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
-  touch-action: none;
+  /* pinch-zoom, NOT none: `none` kills browser pinch entirely, so a
+     second finger never started a zoom (the pointercancel that used
+     to abort the stroke never fired either). pinch-zoom lets the
+     browser take over on a second finger; single-finger drags are
+     not pan/scroll gestures, so pointer events still reach us. */
+  touch-action: pinch-zoom;
   cursor: crosshair;
   display: block;
 }
@@ -2145,7 +2150,12 @@ body {
 }
 
 /* Fullscreen editor: the whole interface blurs behind; the image
-   itself stays sharp and full-width. No card, no name, no download. */
+   itself stays sharp and full-width. No card, no name, no download.
+   pointer-events:auto so taps on the blurred backdrop (empty space
+   around the image) reach App's onBackdropPointerDown/Up — those only
+   close when BOTH down and up land on the overlay ITSELF. The image
+   box (.region-wrap) is pointer-events:auto too, and its presses
+   target children, never the overlay, so drawing/undo/✕ can't close. */
 .region-fullscreen-overlay {
   position: fixed;
   inset: 0;
@@ -2157,7 +2167,7 @@ body {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .region-fullscreen-overlay .region-wrap {
