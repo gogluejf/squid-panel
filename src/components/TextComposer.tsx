@@ -23,6 +23,10 @@ interface TextComposerProps {
   /** True when the upload strip is currently open (to know whether a
    *  successful send should close it too). */
   attachOpen: boolean;
+  /** Open the upload strip (so pasted files get a home). */
+  onOpenAttach: () => void;
+  /** Route pasted clipboard files to the upload strip. */
+  onPasteFiles: (files: File[]) => void;
   /** Close the upload strip (UploadStrip unmounts; its chips are gone). */
   onCloseAttach: () => void;
   /** Shared with App: ids of in-flight uploads. Send waits on this. */
@@ -38,7 +42,7 @@ interface TextComposerProps {
 }
 
 export function TextComposer({
-  attachOpen, onCloseAttach, pendingRef, uploadedIdsRef,
+  attachOpen, onOpenAttach, onPasteFiles, onCloseAttach, pendingRef, uploadedIdsRef,
   currentRegion, onRegionConsumed, onClose,
 }: TextComposerProps) {
   const [text, setText] = useState('');
@@ -133,6 +137,20 @@ export function TextComposer({
           // do NOT hijack Enter into a send.
           if (e.key === 'Enter') return;
           if (e.key === 'Escape') close();
+        }}
+        onPaste={e => {
+          // Paste an image/file (Android Chromium clipboard) → upload bar.
+          // Text-only pastes fall through to the textarea untouched.
+          const files = Array.from(e.clipboardData?.files ?? [])
+            .filter(f => f.size > 0);
+          if (files.length) {
+            e.preventDefault();
+            onOpenAttach();
+            // The strip mounts async (setAttachOpen) — registerPaste
+            // fires on its first render. Defer one tick so the handler
+            // is registered before we hand it the files.
+            setTimeout(() => onPasteFiles(files), 0);
+          }
         }}
         placeholder="Type a message…"
         rows={3}

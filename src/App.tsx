@@ -382,6 +382,7 @@ function App() {
   // strip directly. The strip's hidden inputs are reached through this ref.
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const openersRef = useRef<{ camera: () => void; photo: () => void; files: () => void } | null>(null);
+  const pasteFilesRef = useRef<(files: File[]) => void>(() => {});
   // Upload state shared with UploadStrip: micUp waits for in-flight uploads
   // (bounded) before sending stream_stop, so the gateway finds the files in the
   // inbox when it processes the WAV.
@@ -837,6 +838,8 @@ function App() {
       {composerOpen && (
         <TextComposer
           attachOpen={attachOpen}
+          onOpenAttach={() => setAttachOpen(true)}
+          onPasteFiles={files => pasteFilesRef.current(files)}
           onCloseAttach={() => setAttachOpen(false)}
           pendingRef={uploadsPendingRef}
           uploadedIdsRef={uploadedIdsRef}
@@ -859,6 +862,7 @@ function App() {
           pendingRef={uploadsPendingRef}
           uploadedIdsRef={uploadedIdsRef}
           registerOpeners={o => { openersRef.current = o; }}
+          registerPaste={fn => { pasteFilesRef.current = fn; }}
         />
       )}
       {attachMenuOpen && (

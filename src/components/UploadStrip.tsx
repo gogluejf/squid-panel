@@ -122,9 +122,11 @@ interface UploadStripProps {
   uploadedIdsRef: React.RefObject<Set<string>>;
   /** Exposed so App's "+" menu can trigger the hidden file inputs. */
   registerOpeners?: (openers: { camera: () => void; photo: () => void; files: () => void }) => void;
+  /** Exposed so the composer can route pasted clipboard files here. */
+  registerPaste?: (fn: (files: File[]) => void) => void;
 }
 
-export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpeners }: UploadStripProps) {
+export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpeners, registerPaste }: UploadStripProps) {
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const cameraRef = useRef<HTMLInputElement | null>(null);
@@ -140,6 +142,9 @@ export function UploadStrip({ onClose, pendingRef, uploadedIdsRef, registerOpene
       photo: () => photoRef.current?.click(),
       files: () => filesRef.current?.click(),
     });
+    // Pasting a file/image in the composer routes here — same
+    // upload path as browse/drop, works on Android Chromium too.
+    registerPaste?.((files: File[]) => addFiles(files));
   }
 
   // Fire-and-forget upload for one file; updates chip state when done.
