@@ -12,7 +12,7 @@
 // /file?path=… and bare absolute paths are rewritten to the spec server
 // origin (:9377). File type is auto-detected from the extension.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface GalleryItem {
   path: string;
@@ -108,13 +108,65 @@ function InvalidNote({ reason }: { reason: string }) {
   );
 }
 
-function ZoomView({ item, onClose }: { item: GalleryItem; onClose: () => void }) {
+function ZoomView({
+  items,
+  index,
+  onClose,
+  onNavigate,
+}: {
+  items: GalleryItem[];
+  index: number;
+  onClose: () => void;
+  onNavigate: (nextIndex: number) => void;
+}) {
+  const item = items[index];
   const kind = kindOf(item.path);
   const src = toSrc(item.path);
   const name = item.label ?? baseName(item.path);
+  // Natural dimensions, read off the loaded element (img/video) — same
+  // as Media. null until the element fires load. Keyed by src so
+  // navigating resets it instead of showing the previous image's dims.
+  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => setDims(null), [src]);
   // The grid shows the basename only; the zoom view shows the FULL
   // path (as passed in the spec) so the file can be identified.
   const fullPath = item.path;
+  const count = items.length;
+  const goPrev = () => onNavigate((index - 1 + count) % count);
+  const goNext = () => onNavigate((index + 1) % count);
+  // Keyboard nav: ←/→ prev/next (looping), Esc closes. Handled here
+  // (not App) so it only fires while the zoom is open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') goPrev();
+      else if (e.key === 'ArrowRight') goNext();
+      else if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, count]);
+  // Swipe: touchstart → touchend on the overlay; horizontal drag past
+  // 40px (and dominant over vertical) steps one item. A tap on the
+  // backdrop still closes (touchend with no swipe falls through to
+  // the click handler).
+  const touchRef = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchRef.current = { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touchRef.current;
+    touchRef.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  };
   // Backdrop click close: any click that lands on the blurred
   // backdrop itself (empty space around the media) closes — presses
   // on the media, ✕ or download are children and never reach it.
@@ -126,14 +178,60 @@ function ZoomView({ item, onClose }: { item: GalleryItem; onClose: () => void })
     <div
       className="gallery-zoom-overlay"
       onClick={onBackdropClick}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
     >
       <div className="gallery-zoom">
-        {kind === 'image' && <img className="gallery-zoom-media" src={src} alt={name} />}
-        {kind === 'video' && <video className="gallery-zoom-media" src={src} controls autoPlay />}
+        <p className="gallery-zoom-counter">{index + 1} / {count}</p>
+        {kind === 'image' && (
+          <img
+            className="gallery-zoom-media"
+            src={src}
+            alt={name}
+            onLoad={e => {
+              const img = e.currentTarget;
+              if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                setDims({ w: img.naturalWidth, h: img.naturalHeight });
+              }
+            }}
+          />
+        )}
+        {kind === 'video' && (
+          <video
+            className="gallery-zoom-media"
+            src={src}
+            controls
+            autoPlay
+            onLoadedMetadata={e => {
+              const v = e.currentTarget;
+              if (v.videoWidth > 0 && v.videoHeight > 0) {
+                setDims({ w: v.videoWidth, h: v.videoHeight });
+              }
+            }}
+          />
+        )}
         {kind === 'audio' && (
           <audio className="gallery-zoom-audio" src={src} controls autoPlay />
         )}
         {kind === 'unknown' && <p className="gallery-invalid">unsupported media: "{item.path}"</p>}
+        <button
+          type="button"
+          className="gallery-zoom-nav gallery-zoom-nav-prev"
+          aria-label="Previous image"
+          title="Previous (←)"
+          onClick={goPrev}
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          className="gallery-zoom-nav gallery-zoom-nav-next"
+          aria-label="Next image"
+          title="Next (→)"
+          onClick={goNext}
+        >
+          ›
+        </button>
         <button
           type="button"
           className="region-close-btn"
@@ -144,6 +242,7 @@ function ZoomView({ item, onClose }: { item: GalleryItem; onClose: () => void })
           ✕
         </button>
         <p className="gallery-zoom-name">{fullPath}</p>
+        {dims && <p className="gallery-zoom-dims">{dims.w} × {dims.h}</p>}
         <a className="media-download" href={src} download={name}>Download</a>
       </div>
     </div>
@@ -151,7 +250,7 @@ function ZoomView({ item, onClose }: { item: GalleryItem; onClose: () => void })
 }
 
 export function Gallery({ items: rawItems }: GalleryProps) {
-  const [zoom, setZoom] = useState<GalleryItem | null>(null);
+  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
   if (!Array.isArray(rawItems)) {
     return <InvalidNote reason="invalid spec: `items` must be an array" />;
   }
@@ -174,7 +273,7 @@ export function Gallery({ items: rawItems }: GalleryProps) {
               key={`${item.path}#${i}`}
               type="button"
               className="gallery-cell"
-              onClick={() => setZoom(item)}
+              onClick={() => setZoomIndex(i)}
               title={name}
             >
               {kind === 'image' && (
@@ -190,7 +289,14 @@ export function Gallery({ items: rawItems }: GalleryProps) {
           );
         })}
       </div>
-      {zoom && <ZoomView item={zoom} onClose={() => setZoom(null)} />}
+      {zoomIndex !== null && (
+        <ZoomView
+          items={items}
+          index={zoomIndex}
+          onClose={() => setZoomIndex(null)}
+          onNavigate={setZoomIndex}
+        />
+      )}
     </section>
   );
 }
