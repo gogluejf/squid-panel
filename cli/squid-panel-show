@@ -42,6 +42,7 @@ SVG_EXTS = {'.svg'}
 KNOWN_TYPES = {
     'chart', 'code', 'svg', 'html', 'flow', 'gauge', 'media',
     'notification', 'progress', 'status', 'stats', 'timeline', 'question',
+    'gallery',
 }
 
 # Common mix-ups → helpful suggestions. Values are registered types or prop

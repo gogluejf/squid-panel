@@ -16,6 +16,7 @@ import { Question } from './Question';
 import { Status } from './Status';
 import { StatsCards } from './StatsCards';
 import { Timeline } from './Timeline';
+import { Gallery } from './Gallery';
 
 /** Props every renderer may receive (the spec object minus its `type`).
  *  Each concrete component defines its own narrow props interface; the
@@ -36,6 +37,7 @@ export const registry: Record<string, ComponentType<any>> = {
   status: Status,
   stats: StatsCards,
   timeline: Timeline,
+  gallery: Gallery,
 };
 
 export function resolveRenderer(type: unknown): ComponentType<any> | null {
