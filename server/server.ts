@@ -550,7 +550,9 @@ wss.on('connection', ws => {
   });
 });
 
-server.listen(PORT, () => {
+// Loopback-only: remote access goes through an SSH tunnel
+// (ssh -L 9377:localhost:9377). No auth on these endpoints.
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`[server] listening on http://localhost:${PORT} (ws + POST /spec + GET /file)`);
   console.log(`[server] media root: ${MEDIA_ROOTS[0]}`);
 });

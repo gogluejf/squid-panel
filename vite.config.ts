@@ -53,7 +53,9 @@ function csp(): string {
 export default defineConfig({
   plugins: [react(), preservePanelOnReconnect()],
   server: {
-    host: true,
+    // Loopback-only: remote access goes through an SSH tunnel
+    // (ssh -L 5173:localhost:5173). The dev server has no auth.
+    host: '127.0.0.1',
     port: 5173,
     headers: {
       'Content-Security-Policy': csp(),
