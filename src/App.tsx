@@ -657,6 +657,12 @@ function App() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
+      // Gallery zoom (and any other fullscreen overlay) has its own
+      // keydown handler. Panel nav must stay silent while one is mounted,
+      // or both fire and the panel navigates away from under the zoom.
+      if (document.querySelector('.gallery-zoom-overlay')) {
+        return;
+      }
 
       if (e.key === 'ArrowLeft' && canPrev) {
         e.preventDefault();

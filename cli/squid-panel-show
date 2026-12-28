@@ -30,7 +30,7 @@ DEFAULT_PORT = 9377
 MEDIA_EXTS = {
     '.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.gif': 'image',
     '.webp': 'image', '.mp3': 'audio', '.wav': 'audio', '.ogg': 'audio',
-    '.mp4': 'video', '.webm': 'video',
+    '.mp4': 'video', '.webm': 'video', '.pdf': 'document', '.zip': 'archive',
 }
 TEXT_EXTS = {'.md', '.markdown', '.txt', '.json', '.py', '.ts', '.js', '.sh', '.yaml', '.yml', '.html', '.htm'}
 SVG_EXTS = {'.svg'}

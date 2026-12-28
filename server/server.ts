@@ -118,6 +118,12 @@ const server = createServer((req, res) => {
     const mime = MIME[ext] ?? 'application/octet-stream';
     const st = statSync(file);
     const filename = file.slice(file.lastIndexOf('/') + 1);
+    // Only the Download anchor passes ?download=1. Media elements fetch the
+    // same URL without it, so they get inline; the anchor gets attachment
+    // (browsers ignore `download` on inline cross-origin responses and
+    // navigate away instead — the panel was being replaced by the image).
+    const wantDownload = qs.get('download') === '1';
+    const disposition = wantDownload ? 'attachment' : 'inline';
     // Range support: media elements (audio/video) need byte-range requests to
     // build a seekable timeline. Without Accept-Ranges + 206 Partial Content,
     // Chromium reports seekable=0 and the scrubber snaps back on every drag.
@@ -144,7 +150,7 @@ const server = createServer((req, res) => {
           'Accept-Ranges': 'bytes',
           'Cache-Control': 'no-cache',
           'Access-Control-Allow-Origin': '*',
-          'Content-Disposition': contentDisposition(filename),
+          'Content-Disposition': contentDisposition(filename, disposition),
         });
         createReadStream(file, { start, end }).pipe(res);
         return;
@@ -156,10 +162,9 @@ const server = createServer((req, res) => {
       'Cache-Control': 'no-cache',
       'Accept-Ranges': 'bytes',
       'Access-Control-Allow-Origin': '*',
-      // inline (not attachment): media elements (audio/video/img) must be able
-      // to fetch and play the file directly. Download links still work via the
-      // `download` attribute on the anchor.
-      'Content-Disposition': contentDisposition(filename),
+      // Media elements need inline to fetch/play; the Download anchor
+      // passes ?download=1 and gets attachment instead.
+      'Content-Disposition': contentDisposition(filename, disposition),
     });
     createReadStream(file).pipe(res);
     return;

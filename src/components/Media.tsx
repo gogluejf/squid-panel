@@ -36,6 +36,7 @@ const VIDEO_EXTS = ['mp4', 'webm'];
 // the others, NOT a spec type (html stays separate: trusted sanitized
 // markup, not a file). No fullscreen editor, no RegionCanvas.
 const DOCUMENT_EXTS = ['pdf'];
+const ARCHIVE_EXTS = ['zip'];
 
 // Extract the extension from a path, ignoring query strings and fragments.
 // Returns the lowercased extension, or null if there is none.
@@ -59,6 +60,14 @@ function getExtension(path: string): string | null {
   const dot = base.lastIndexOf('.');
   if (dot <= 0 || dot === base.length - 1) return null; // no ext, hidden file, or trailing dot
   return base.slice(dot + 1).toLowerCase();
+}
+
+// Download anchor only: ?download=1 makes the spec server answer
+// Content-Disposition: attachment (media elements fetch without it and
+// stay inline). Browsers ignore `download` on inline cross-origin
+// responses and would navigate away instead.
+function downloadHref(src: string): string {
+  return src.includes('?') ? `${src}&download=1` : `${src}?download=1`;
 }
 
 function InvalidNote({ reason }: { reason: string }) {
@@ -135,7 +144,22 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
         </div>
         <p className="media-name">{name}</p>
         {dims && <p className="media-info">{dims.w} × {dims.h}</p>}
-        <a className="media-download" href={src} download={name}>Download</a>
+        <a className="media-download" href={downloadHref(src)} download={name}>Download</a>
+      </section>
+    );
+  }
+  if (ext !== null && ARCHIVE_EXTS.includes(ext)) {
+    return (
+      <section className="media">
+        <div className="media-archive-tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="120" height="120" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
+            <path d="M20 6h-4L14 3H4v18h16V6z" strokeLinejoin="round" />
+            <path d="M14 3v4h4" strokeLinejoin="round" />
+            <path d="M12 11v6M9 14.5l3-3.5 3 3.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+        <p className="media-name">{name}</p>
+        <a className="media-download" href={downloadHref(src)} download={name}>Download</a>
       </section>
     );
   }
@@ -144,7 +168,7 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
       <section className="media">
         <iframe className="media-document" title={name} src={src} />
         <p className="media-name">{name}</p>
-        <a className="media-download" href={src} download={name}>Download</a>
+        <a className="media-download" href={downloadHref(src)} download={name}>Download</a>
       </section>
     );
   }
@@ -155,7 +179,7 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
           Audio not supported: {path}
         </audio>
         <p className="media-name">{name}</p>
-        <a className="media-download" href={src} download={name}>Download</a>
+        <a className="media-download" href={downloadHref(src)} download={name}>Download</a>
       </section>
     );
   }
@@ -177,7 +201,7 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
         </video>
         <p className="media-name">{name}</p>
         {dims && <p className="media-info">{dims.w} × {dims.h}</p>}
-        <a className="media-download" href={src} download={name}>Download</a>
+        <a className="media-download" href={downloadHref(src)} download={name}>Download</a>
       </section>
     );
   }
@@ -187,7 +211,7 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
       reason={
         ext === null
           ? `unsupported media: no file extension in path "${path}"`
-          : `unsupported media type: ".${ext}" — supported: images (${IMAGE_EXTS.join(', ')}), audio (${AUDIO_EXTS.join(', ')}), video (${VIDEO_EXTS.join(', ')}), documents (${DOCUMENT_EXTS.join(', ')})`
+          : `unsupported media type: ".${ext}" — supported: images (${IMAGE_EXTS.join(', ')}), audio (${AUDIO_EXTS.join(', ')}), video (${VIDEO_EXTS.join(', ')}), documents (${DOCUMENT_EXTS.join(', ')}), archives (${ARCHIVE_EXTS.join(', ')})`
       }
     />
   );

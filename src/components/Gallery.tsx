@@ -142,8 +142,11 @@ function ZoomView({
       else if (e.key === 'ArrowRight') goNext();
       else if (e.key === 'Escape') onClose();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Capture phase: App's panel-nav keydown also listens (bubble). Both
+    // fire for the same event — the zoom must claim arrows first and stop
+    // propagation so panel nav never navigates away from under the zoom.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, count]);
   // Swipe: touchstart → touchend on the overlay; horizontal drag past
@@ -243,7 +246,7 @@ function ZoomView({
         </button>
         <p className="gallery-zoom-name">{fullPath}</p>
         {dims && <p className="gallery-zoom-dims">{dims.w} × {dims.h}</p>}
-        <a className="media-download" href={src} download={name}>Download</a>
+        <a className="media-download" href={src.includes('?') ? `${src}&download=1` : `${src}?download=1`} download={name}>Download</a>
       </div>
     </div>
   );

@@ -20,7 +20,9 @@ const cases: string[] = [
 for (const name of cases) {
   const header = contentDisposition(name);
   assert.ok(/^[ -~]+$/.test(header), `header must be ASCII-only for ${name}: ${header}`);
-  assert.match(header, /^inline; filename="[^"]*"; filename\*=UTF-8''/, name);
+  assert.match(header, /^attachment; filename="[^"]*"; filename\*=UTF-8''/, name);
+  // Explicit inline opt-in (media elements) keeps the old behaviour.
+  assert.match(contentDisposition(name, 'inline'), /^inline; filename="[^"]*"; filename\*=UTF-8''/, name);
 }
 // RFC 5987: the extended form must carry the exact original name.
 const h = contentDisposition('Colonel Carrot’s Grand Circus Rally.png');
