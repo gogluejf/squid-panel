@@ -60,6 +60,42 @@ export default defineConfig({
     headers: {
       'Content-Security-Policy': csp(),
     },
+    // Same-origin proxy: the browser only ever talks to :5173. The backends
+    // (:9377 spec server, :8820 voice gateway) are loopback-only and never
+    // see a cross-origin request — no CORS, no Origin checks, no auth surface.
+    //   /gw/*    → :8820 (strip prefix)   /gw/ws upgrades included
+    //   /spec/*  → :9377 (strip prefix)   /spec/ws upgrades included
+    // The client therefore uses relative /gw and /spec paths only.
+    proxy: {
+      // Strip the browser's Origin header before forwarding: the backends
+      // refuse any request carrying one, and the proxy is the only
+      // legitimate browser path. After stripping, a backend request with
+      // no Origin can only come from the proxy or a local process.
+      '/gw': {
+        target: 'http://127.0.0.1:8820',
+        ws: true,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/gw/, '') || '/',
+        configure: (proxy) => {
+          const strip = (proxyReq: { removeHeader: (n: string) => void }) =>
+            proxyReq.removeHeader('origin');
+          proxy.on('proxyReq', strip);
+          proxy.on('proxyReqWs', strip);
+        },
+      },
+      '/spec': {
+        target: 'http://127.0.0.1:9377',
+        ws: true,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/spec/, '') || '/',
+        configure: (proxy) => {
+          const strip = (proxyReq: { removeHeader: (n: string) => void }) =>
+            proxyReq.removeHeader('origin');
+          proxy.on('proxyReq', strip);
+          proxy.on('proxyReqWs', strip);
+        },
+      },
+    },
   },
   preview: {
     headers: {

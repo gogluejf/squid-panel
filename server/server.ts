@@ -16,49 +16,14 @@ import { contentDisposition } from './server-helpers';
 
 const PORT = Number(process.env.PORT ?? 9377);
 
-// ── WS origin allowlist ──────────────────────────────────────────────────────
-// WebSocket has no CORS: any webpage could connect to ws://localhost:9377 and
-// read/write specs. The server must police itself. Allowed origins:
-//   - loopback panel UI (localhost/127.0.0.1 on any port)
-//   - LAN + Tailscale addresses the panel is served from (host-based)
-// Override/extend with SQUID_PANEL_ORIGINS (comma-separated origin list).
-function buildAllowedOrigins(): Set<string> {
-  const origins = new Set<string>([
-    'http://localhost', 'http://127.0.0.1',
-  ]);
-  const extra = process.env.SQUID_PANEL_ORIGINS;
-  if (extra) {
-    for (const o of extra.split(',')) {
-      const trimmed = o.trim();
-      if (trimmed) origins.add(trimmed);
-    }
-  }
-  // Any http origin from a private/tailnet address is acceptable (the panel
-  // is only reachable there anyway): 10.x, 192.168.x, 172.16-31.x, 100.64-127.x
-  const privateHost = (host: string) =>
-    /^localhost$|^127\.0\.0\.1$/.test(host) ||
-    /^10\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host);
-  return new Proxy(origins, {
-    get(target, prop) {
-      if (prop === 'has' && typeof target.has === 'function') {
-        return (value: string) => {
-          if (target.has(value)) return true;
-          try {
-            return privateHost(new URL(value).hostname);
-          } catch {
-            return false;
-          }
-        };
-      }
-      return Reflect.get(target, prop);
-    },
-  }) as Set<string>;
-}
-
-const ALLOWED_ORIGINS = buildAllowedOrigins();
+// ── Loopback only ────────────────────────────────────────────────────────────
+// This server is only ever reached through the Vite dev proxy (:5173 →
+// /spec), which is loopback-only. There is NO CORS: a browser request
+// carrying an Origin header is a direct cross-origin call from another
+// page and must be refused. Non-browser clients (CLI, curl, squid-os) send
+// no Origin header and are unaffected. The WS upgrade uses the same gate.
+// (Removed the old private-IP origin allowlist + CORS `*` — the proxy makes
+// both unnecessary; any Origin at all is now a rejection.)
 
 // Media roots: GET /file may be given an absolute path (served directly, no
 // root restriction) or a bare name (resolved against the default media dir).
@@ -104,6 +69,14 @@ function resolveMediaFile(requested: string): string | null {
 }
 
 const server = createServer((req, res) => {
+  // Browser Origin = direct cross-origin call (the only legitimate browser
+  // path is the Vite proxy, which forwards without Origin). Refuse it
+  // before any handler runs — no CORS headers are ever sent.
+  if (req.headers.origin !== undefined) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('cross-origin requests refused');
+    return;
+  }
   // GET /file?path=... — serve a file from the media root.
   if (req.method === 'GET' && req.url?.startsWith('/file')) {
     const qs = new URL(req.url, 'http://localhost').searchParams;
@@ -138,7 +111,6 @@ const server = createServer((req, res) => {
         if (start > end || start >= st.size) {
           res.writeHead(416, {
             'Content-Range': `bytes */${st.size}`,
-            'Access-Control-Allow-Origin': '*',
           });
           res.end();
           return;
@@ -149,7 +121,6 @@ const server = createServer((req, res) => {
           'Content-Range': `bytes ${start}-${end}/${st.size}`,
           'Accept-Ranges': 'bytes',
           'Cache-Control': 'no-cache',
-          'Access-Control-Allow-Origin': '*',
           'Content-Disposition': contentDisposition(filename, disposition),
         });
         createReadStream(file, { start, end }).pipe(res);
@@ -161,7 +132,6 @@ const server = createServer((req, res) => {
       'Content-Length': String(st.size),
       'Cache-Control': 'no-cache',
       'Accept-Ranges': 'bytes',
-      'Access-Control-Allow-Origin': '*',
       // Media elements need inline to fetch/play; the Download anchor
       // passes ?download=1 and gets attachment instead.
       'Content-Disposition': contentDisposition(filename, disposition),
@@ -221,10 +191,7 @@ const server = createServer((req, res) => {
   // the browser posts there; this server has no file endpoints.
 
   if (req.url === '/answer') {
-    // CORS: the panel is served from :5173 (Vite) and posts here on :9377.
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    // (Origin gate runs at the top of the handler — see above.)
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
       res.end();
@@ -276,12 +243,12 @@ const server = createServer((req, res) => {
 
 const wss = new WebSocketServer({ noServer: true });
 
-// Reject WS upgrades from unexpected origins (see ALLOWED_ORIGINS). Requests
+// Reject WS upgrades carrying an Origin header: the only legitimate
+// browser path is the Vite proxy, which forwards without Origin. Requests
 // with no Origin header (CLI tools, native clients) are allowed.
 server.on('upgrade', (req, socket, head) => {
-  const origin = req.headers.origin;
-  if (origin && !ALLOWED_ORIGINS.has(origin)) {
-    console.warn('[server] rejected WS upgrade from origin %s', origin);
+  if (req.headers.origin !== undefined) {
+    console.warn('[server] rejected WS upgrade from origin %s', req.headers.origin);
     socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     socket.destroy();
     return;

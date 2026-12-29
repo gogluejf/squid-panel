@@ -8,10 +8,9 @@ import { UploadStrip, AttachMenu } from './components/UploadStrip';
 import { TextComposer } from './components/TextComposer';
 import { serializeRegion, emptyRegionStore, type ImageRegion, type RegionStore } from './components/regionGeometry';
 
-// Voice gateway — the panel talks to it DIRECTLY over its WebSocket control
-// channel (no spec-server middleman, no CLI bridge). Port 8820, same host
-// the panel is served from (localhost / LAN / Tailscale).
-const VOICE_WS = `ws://${window.location.hostname}:8820/ws`;
+// Voice gateway — same-origin via the Vite dev proxy (/gw → :8820).
+// Relative path: the browser never touches :8820 directly, so no CORS.
+const VOICE_WS = '/gw/ws';
 
 // Vibration feedback — same helper as the presentations companion: warn once
 // if unavailable, never throw.
@@ -422,7 +421,7 @@ function App() {
           message: text }
       : { type: 'notification', label: 'Voice capture',
           message: detail || 'No speech heard' };
-    fetch('/spec', {
+    fetch('/spec/spec', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

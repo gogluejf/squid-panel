@@ -17,7 +17,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { serializeRegion, type ImageRegion } from './regionGeometry';
 
-const MESSAGE_URL = `${window.location.protocol}//${window.location.hostname}:8820/message`;
+// Same-origin via the Vite dev proxy (/gw → :8820).
+const MESSAGE_URL = '/gw/message';
 
 interface TextComposerProps {
   /** True when the upload strip is currently open (to know whether a

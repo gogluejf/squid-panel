@@ -22,7 +22,8 @@ import { useRef, useState, type ReactNode } from 'react';
 
 // Uploads go straight to the voice gateway (:8820), which owns the
 // upload store. The spec server (:9377) no longer touches files.
-const UPLOAD_URL = `${window.location.protocol}//${window.location.hostname}:8820/uploads`;
+// Same-origin via the Vite dev proxy (/gw → :8820).
+const UPLOAD_URL = '/gw/uploads';
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB, mirrored server-side
 
 type ChipState = 'uploading' | 'uploaded' | 'error';

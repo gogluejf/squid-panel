@@ -88,10 +88,9 @@ export function Question({ id, question, choices, label, answered: answeredProp,
     setPending(true);
     setError(null);
     try {
-      // /answer lives on the spec server (:9377), not the Vite dev server
-      // (:5173) that hosts this panel — same rewrite as the Media component.
-      const specOrigin = `${window.location.protocol}//${window.location.hostname}:9377`;
-      const url = `${specOrigin}/answer`;
+      // /answer lives on the spec server (:9377) via the same-origin
+      // Vite proxy (/spec → :9377).
+      const url = '/spec/answer';
       console.log('panel: question answer POST', url, { id, answer });
       const resp = await fetch(url, {
         method: 'POST',

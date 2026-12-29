@@ -12,7 +12,8 @@ export function useSpecSocket(
   onFlush?: () => void,
   onSpec?: () => void,
 ): { connected: boolean; specs: SpecMessage[] } {
-  const wsUrl = url ?? `ws://${window.location.hostname}:9377`;
+  // Same-origin via the Vite dev proxy (/spec → :9377).
+  const wsUrl = url ?? '/spec';
   const [connected, setConnected] = useState(false);
   const [specs, setSpecs] = useState<SpecMessage[]>([]);
   const historyRef = useRef<SpecMessage[]>([]);

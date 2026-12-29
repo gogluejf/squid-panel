@@ -37,6 +37,10 @@ const VIDEO_EXTS = ['mp4', 'webm'];
 // markup, not a file). No fullscreen editor, no RegionCanvas.
 const DOCUMENT_EXTS = ['pdf'];
 const ARCHIVE_EXTS = ['zip'];
+// Catch-all: anything with an extension not previewed above (xcf, blend,
+// psd, tar, exe, …) renders as a generic file tile + Download. The tile
+// never previews the bytes — it is an <a download> only, so unknown types
+// cannot execute or render. Extensionless paths stay InvalidNote.
 
 // Extract the extension from a path, ignoring query strings and fragments.
 // Returns the lowercased extension, or null if there is none.
@@ -86,20 +90,17 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
     return <InvalidNote reason="invalid spec: `path` must be a non-empty string" />;
   }
 
-  // /file?path=... URLs are served by the spec server (port 9377), not the
-  // Vite dev server (port 5173) that hosts this panel. Rewrite to the spec
-  // server's origin so the browser fetches from the right place.
+  // /file?path=... URLs are served by the spec server (:9377) through the
+  // same-origin Vite proxy (/spec → :9377) — no cross-origin fetch.
   // A bare absolute filesystem path (/home/.../x.mp3) is handled the same way:
   // the spec server serves absolute paths from disk, so route it through
-  // /file?path=... on :9377 instead of letting the browser treat it as a
+  // /spec/file?path=... instead of letting the browser treat it as a
   // relative URL against the panel origin (which 404s / demuxer-errors).
   let src = path;
   if (path.startsWith('/file')) {
-    const specOrigin = `${window.location.protocol}//${window.location.hostname}:9377`;
-    src = `${specOrigin}${path}`;
+    src = `/spec${path}`;
   } else if (path.startsWith('/') && !path.startsWith('//')) {
-    const specOrigin = `${window.location.protocol}//${window.location.hostname}:9377`;
-    src = `${specOrigin}/file?path=${encodeURIComponent(path)}`;
+    src = `/spec/file?path=${encodeURIComponent(path)}`;
   }
 
   const ext = getExtension(path);
@@ -206,13 +207,25 @@ export function Media({ path, specId, store, onRegionChange, onOpenFullscreen, f
     );
   }
 
+  // Catch-all: any extension not previewed above is a plain downloadable
+  // file — icon + name + Download, never a preview of the bytes.
+  if (ext !== null) {
+    return (
+      <section className="media">
+        <div className="media-generic-tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="120" height="120" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
+            <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" strokeLinejoin="round" />
+            <path d="M14 3v6h6" strokeLinejoin="round" />
+            <path d="M9 13h6M9 17h4" strokeLinecap="round" />
+          </svg>
+        </div>
+        <p className="media-name">{name}</p>
+        <a className="media-download" href={downloadHref(src)} download={name}>Download</a>
+      </section>
+    );
+  }
+
   return (
-    <InvalidNote
-      reason={
-        ext === null
-          ? `unsupported media: no file extension in path "${path}"`
-          : `unsupported media type: ".${ext}" — supported: images (${IMAGE_EXTS.join(', ')}), audio (${AUDIO_EXTS.join(', ')}), video (${VIDEO_EXTS.join(', ')}), documents (${DOCUMENT_EXTS.join(', ')}), archives (${ARCHIVE_EXTS.join(', ')})`
-      }
-    />
+    <InvalidNote reason={`unsupported media: no file extension in path "${path}"`} />
   );
 }

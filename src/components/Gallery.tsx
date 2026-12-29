@@ -55,13 +55,14 @@ function kindOf(path: string): Kind {
 }
 
 // /file?path=… and bare absolute paths are served by the spec server
-// (:9377), not the Vite origin — same rewrite as Media.
+// (:9377) through the same-origin Vite proxy (/spec → :9377) — same
+// rewrite as Media.
 function toSrc(path: string): string {
   if (path.startsWith('/file')) {
-    return `${window.location.protocol}//${window.location.hostname}:9377${path}`;
+    return `/spec${path}`;
   }
   if (path.startsWith('/') && !path.startsWith('//')) {
-    return `${window.location.protocol}//${window.location.hostname}:9377/file?path=${encodeURIComponent(path)}`;
+    return `/spec/file?path=${encodeURIComponent(path)}`;
   }
   return path;
 }
