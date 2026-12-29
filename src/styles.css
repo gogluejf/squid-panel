@@ -772,6 +772,20 @@ body {
   border-radius: 8px;
 }
 
+/* Generic file (xcf, …): same tile, document icon — no preview exists. */
+.media-generic-tile {
+  width: 100%;
+  max-width: 320px;
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--squid-accent);
+  background: rgba(41, 211, 194, 0.08);
+  border: 1px solid var(--squid-accent-dim);
+  border-radius: 8px;
+}
+
 .media-invalid {
   color: var(--ink-dim);
   font-size: 0.85rem;
