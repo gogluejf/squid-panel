@@ -190,6 +190,29 @@ export function RegionCanvas({ src, path, specId, store, onChange, onDims, fulls
     redraw();
   }, [store.strokes, redraw]);
 
+  // Ctrl/Cmd+Z undoes the last stroke, same as the undo button.
+  // Fullscreen only (the button lives only there); capture phase so
+  // App's panel-nav keydown never also fires. Also claims Escape to
+  // close, like Gallery's zoom.
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key === 'z' || e.key === 'Z')) {
+        e.preventDefault();
+        e.stopPropagation();
+        undo();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullscreen]);
+
   // Resize → repaint at the new box. Zoom stays 1:1 with the box.
   useEffect(() => {
     const onResize = () => redraw();
