@@ -33,7 +33,7 @@ export function Html({ html, src }: HtmlProps) {
         <iframe
           className="html-iframe"
           src={src}
-          sandbox="allow-scripts allow-same-origin"
+          sandbox="allow-scripts"
           title="html content"
         />
       </section>
