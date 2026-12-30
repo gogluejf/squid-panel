@@ -97,10 +97,13 @@ Reached from the Panel as `/gw/*`:
 - **Display only (harness → Panel):** any harness with the
   [os-panel](https://github.com/gogluejf/squid-os/tree/master/defaultconfig/skills/os-panel) skill can push specs via
   the `squid-panel-show` CLI — no Squid-OS needed. The Panel just renders.
-- **Input (Panel → harness):** needs the [Squid-OS](https://github.com/gogluejf/squid-os)
-  harness, because answers, voice, messages and uploads are delivered
-  through the voice gateway into its input queue. Without it the Panel is
-  receive-only.
+- **Input (Panel → harness):** needs the [squid-os](https://github.com/gogluejf/squid-os)
+  harness **and** [squid-stack](https://github.com/gogluejf/squid-stack) (the
+  voice gateway on `:8820`), because answers, voice, messages and uploads
+  are delivered through the gateway into Squid-OS's input queue. Without
+  Squid-OS there is no harness to receive them; without the gateway there
+  is no path for voice, messages, uploads, or forwarded answers. Without
+  either, the Panel is receive-only.
 
 ## Install
 
