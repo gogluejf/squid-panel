@@ -1,7 +1,7 @@
-<svg viewBox="0 0 680 400" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;font-size:12px">
-<rect width="680" height="400" fill="#1a1018" rx="12"/>
+<svg viewBox="0 0 680 440" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;font-size:12px">
+<rect width="680" height="440" fill="#1a1018" rx="12"/>
 <text x="340" y="30" text-anchor="middle" fill="#f0c040" font-size="16" font-weight="bold">Squid Panel → Squid-OS</text>
-<text x="340" y="48" text-anchor="middle" fill="#a89aa2" font-size="10">mic · message · upload · question — and speech back</text>
+<text x="340" y="48" text-anchor="middle" fill="#a89aa2" font-size="10">the browser only talks to the proxy on :5173 — nothing else is browser-facing</text>
 
 <!-- Four Panel inputs -->
 <rect x="20" y="80" width="145" height="70" rx="8" fill="#2a1f28" stroke="#f08912" stroke-width="1.5"/>
@@ -24,45 +24,37 @@
 <text x="587" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">tap an answer</text>
 <text x="587" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">{when: turn}</text>
 
-<!-- Spec server: only the question path goes through it -->
-<rect x="515" y="200" width="145" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
-<text x="587" y="225" text-anchor="middle" fill="#f4e8e0">⚙️ Spec server</text>
-<text x="587" y="243" text-anchor="middle" fill="#a89aa2" font-size="10">:9377</text>
-<text x="587" y="258" text-anchor="middle" fill="#a89aa2" font-size="10">labels the answer</text>
+<!-- Proxy: everything funnels through it -->
+<rect x="20" y="200" width="640" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
+<text x="340" y="225" text-anchor="middle" fill="#f4e8e0">Squid Panel proxy (Vite)</text>
+<text x="340" y="243" text-anchor="middle" fill="#a89aa2" font-size="10">:5173 · same-origin · strips Origin</text>
+<text x="340" y="258" text-anchor="middle" fill="#a89aa2" font-size="10">/spec/* → spec server · /gw/* → squid-gateway</text>
 
-<!-- Arrows: inputs -> gateway -->
 <line x1="92" y1="150" x2="92" y2="198" stroke="#f08912" stroke-width="1.5" marker-end="url(#arrow)"/>
 <line x1="257" y1="150" x2="257" y2="198" stroke="#5fd38a" stroke-width="1.5" marker-end="url(#arrow)"/>
 <line x1="422" y1="150" x2="422" y2="198" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
 <line x1="587" y1="150" x2="587" y2="198" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
-<!-- Question: spec server -> gateway -->
-<line x1="515" y1="235" x2="478" y2="235" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
 
-<!-- Gateway -->
-<rect x="20" y="200" width="458" height="70" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
-<text x="249" y="225" text-anchor="middle" fill="#f4e8e0">squid-gateway</text>
-<text x="249" y="243" text-anchor="middle" fill="#a89aa2" font-size="10">:8820 · HTTP + /ws</text>
-<text x="249" y="258" text-anchor="middle" fill="#a89aa2" font-size="10">talks to Squid-OS</text>
+<!-- Backends -->
+<rect x="20" y="320" width="200" height="60" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
+<text x="120" y="345" text-anchor="middle" fill="#f4e8e0">⚙️ Spec server</text>
+<text x="120" y="363" text-anchor="middle" fill="#a89aa2" font-size="10">:9377 · answers only</text>
 
-<!-- Squid-OS -->
-<rect x="20" y="320" width="200" height="60" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
-<text x="120" y="345" text-anchor="middle" fill="#f4e8e0">Squid-OS</text>
-<text x="120" y="363" text-anchor="middle" fill="#a89aa2" font-size="10">agent · input gateway</text>
+<rect x="240" y="320" width="200" height="60" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
+<text x="340" y="345" text-anchor="middle" fill="#f4e8e0">squid-gateway</text>
+<text x="340" y="363" text-anchor="middle" fill="#a89aa2" font-size="10">:8820 · talks to Squid-OS</text>
 
-<!-- Gateway -> Squid-OS -->
-<line x1="120" y1="270" x2="120" y2="318" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
-<text x="132" y="296" fill="#a89aa2" font-size="9">input</text>
-
-<!-- Speech out: Squid-OS -> TTS -> gateway -> Panel -->
 <rect x="460" y="320" width="200" height="60" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4"/>
-<text x="560" y="345" text-anchor="middle" fill="#f4e8e0">🗣️ Squid-OS TTS</text>
-<text x="560" y="363" text-anchor="middle" fill="#a89aa2" font-size="10">speak the result</text>
-<line x1="220" y1="350" x2="458" y2="350" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
-<text x="340" y="342" text-anchor="middle" fill="#a89aa2" font-size="9">text → speech</text>
-<line x1="460" y1="320" x2="460" y2="272" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
-<text x="472" y="298" fill="#a89aa2" font-size="9">PCM → gateway</text>
-<line x1="587" y1="200" x2="587" y2="152" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
-<text x="599" y="175" fill="#a89aa2" font-size="9">playback</text>
+<text x="560" y="345" text-anchor="middle" fill="#f4e8e0">🗣️ TTS output</text>
+<text x="560" y="363" text-anchor="middle" fill="#a89aa2" font-size="10">speech back to Panel</text>
+
+<!-- Proxy -> backends -->
+<line x1="120" y1="270" x2="120" y2="318" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="132" y="296" fill="#a89aa2" font-size="9">/spec</text>
+<line x1="340" y1="270" x2="340" y2="318" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="352" y="296" fill="#a89aa2" font-size="9">/gw</text>
+<line x1="560" y1="320" x2="560" y2="272" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
+<text x="572" y="298" fill="#a89aa2" font-size="9">playback</text>
 
 <defs>
 <marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
