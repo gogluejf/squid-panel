@@ -1,6 +1,6 @@
 <svg viewBox="0 0 600 400" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;font-size:12px">
 <rect width="600" height="400" fill="#1a1018" rx="12"/>
-<text x="300" y="30" text-anchor="middle" fill="#f0c040" font-size="16" font-weight="bold">Squid-OS Architecture</text>
+<text x="300" y="30" text-anchor="middle" fill="#f0c040" font-size="16" font-weight="bold">Squid-OS → Squid Panel Display</text>
 
 <!-- Squid-OS Agent box with squid mark -->
 <rect x="20" y="50" width="160" height="60" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
@@ -8,28 +8,30 @@
 <text x="100" y="75" text-anchor="middle" fill="#f4e8e0">Squid-OS Agent</text>
 <text x="100" y="95" text-anchor="middle" fill="#a89aa2" font-size="10">(CLI + skills)</text>
 
-<!-- visual-show CLI -->
-<rect x="220" y="50" width="160" height="60" rx="8" fill="#2a1f28" stroke="#f08912" stroke-width="1.5"/>
-<text x="300" y="75" text-anchor="middle" fill="#f4e8e0">📤 visual-show CLI</text>
-<text x="300" y="95" text-anchor="middle" fill="#a89aa2" font-size="10">POST /spec</text>
+<!-- squid-panel-show CLI -->
+<rect x="220" y="50" width="160" height="70" rx="8" fill="#2a1f28" stroke="#f08912" stroke-width="1.5"/>
+<text x="300" y="74" text-anchor="middle" fill="#f4e8e0">📤 squid-panel-show</text>
+<text x="300" y="91" text-anchor="middle" fill="#f4e8e0">CLI</text>
+<text x="300" y="108" text-anchor="middle" fill="#a89aa2" font-size="10">POST /spec</text>
 
-<!-- Squid Visual Server -->
-<rect x="420" y="50" width="160" height="60" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
-<text x="500" y="75" text-anchor="middle" fill="#f4e8e0">⚙️ Squid Visual Server</text>
-<text x="500" y="95" text-anchor="middle" fill="#a89aa2" font-size="10">:9377 (ws + http)</text>
+<!-- Squid Panel spec server -->
+<rect x="420" y="50" width="160" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
+<text x="500" y="74" text-anchor="middle" fill="#f4e8e0">⚙️ Squid Panel</text>
+<text x="500" y="91" text-anchor="middle" fill="#f4e8e0">spec server</text>
+<text x="500" y="108" text-anchor="middle" fill="#a89aa2" font-size="10">:9377 (ws + http)</text>
 
 <!-- Arrows -->
 <line x1="180" y1="80" x2="220" y2="80" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="380" y1="80" x2="420" y2="80" stroke="#f08912" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="380" y1="85" x2="420" y2="85" stroke="#f08912" stroke-width="1.5" marker-end="url(#arrow)"/>
 
-<!-- Visual Pane -->
+<!-- Squid Panel UI -->
 <rect x="350" y="150" width="220" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
-<text x="460" y="175" text-anchor="middle" fill="#f4e8e0">📱 Visual Pane</text>
+<text x="460" y="175" text-anchor="middle" fill="#f4e8e0">📱 Squid Panel UI</text>
 <text x="460" y="195" text-anchor="middle" fill="#a89aa2" font-size="10">:5173 (Vite + React)</text>
 <text x="460" y="210" text-anchor="middle" fill="#a89aa2" font-size="10">12 components + registry</text>
 
-<line x1="500" y1="110" x2="460" y2="150" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
-<text x="490" y="135" fill="#a89aa2" font-size="9">WebSocket</text>
+<line x1="500" y1="120" x2="460" y2="150" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="490" y="137" fill="#a89aa2" font-size="9">WebSocket</text>
 
 <!-- File Server -->
 <rect x="20" y="150" width="160" height="60" rx="8" fill="#2a1f28" stroke="#5fd38a" stroke-width="1.5"/>
@@ -47,7 +49,7 @@
 
 <!-- Systemd box -->
 <rect x="220" y="250" width="340" height="130" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1" stroke-dasharray="3"/>
-<text x="390" y="275" text-anchor="middle" fill="#f0c040" font-size="11">Systemd: squid-visual.service</text>
+<text x="390" y="275" text-anchor="middle" fill="#f0c040" font-size="11">Systemd: squid-panel.service</text>
 <text x="390" y="295" text-anchor="middle" fill="#a89aa2" font-size="10">run-both.sh starts both servers</text>
 <text x="390" y="315" text-anchor="middle" fill="#a89aa2" font-size="10">Vite :5173 + Spec :9377</text>
 <text x="390" y="335" text-anchor="middle" fill="#a89aa2" font-size="10">Restart=on-failure, WantedBy=default</text>
