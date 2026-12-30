@@ -11,10 +11,18 @@ import { createReadStream, statSync, readFileSync, writeFileSync, existsSync } f
 import { extname, normalize, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { contentDisposition } from './server-helpers';
 
 const PORT = Number(process.env.PORT ?? 9377);
+
+// Voice gateway (squid-stack): the single delivery path for panel input.
+// The gateway owns squid-os input send (voice-core: outbox, retries,
+// instance discovery). The spec server never shells out to squid-os.
+// Env mirrors the gateway's own SQUID_GATEWAY_HOST / SQUID_GATEWAY_PORT
+// (squid-gateway/squid_gateway.py) — same names, no duplicate config.
+const GATEWAY_HOST = process.env.SQUID_GATEWAY_HOST ?? '127.0.0.1';
+const GATEWAY_PORT = Number(process.env.SQUID_GATEWAY_PORT ?? 8820);
+const GATEWAY_MESSAGE_URL = `http://${GATEWAY_HOST}:${GATEWAY_PORT}/message`;
 
 // ── Loopback only ────────────────────────────────────────────────────────────
 // This server is only ever reached through the Vite dev proxy (:5173 →
@@ -205,9 +213,10 @@ const server = createServer((req, res) => {
     // Panel → server: a question answer. Body: { id, answer } where `answer`
     // is the chosen choice's value (or "cancelled"). The server looks up the
     // question spec by id (history + in-flight questions), builds a labelled
-    // message, and delivers it to the live Squid-OS TUI via `squid-os input
-    // send --source panel`. The answer is then broadcast back so every panel
-    // sees the question as resolved.
+    // message, and forwards it to the voice gateway's POST /message
+    // (when='turn'), which owns squid-os input send via voice-core. The
+    // answer is then broadcast back so every panel sees the question as
+    // resolved.
     let body = '';
     req.on('data', chunk => { body += chunk; });
     req.on('end', () => {
@@ -429,22 +438,31 @@ function deliverAnswer(id: string, answer: string): Promise<{ ok: boolean; detai
     cancelled: isCancel,
   }));
 
-  // Deliver to the live Squid-OS TUI. Source "panel" so the TUI shows 👆.
-  // The message text goes via stdin (the CLI reads it from there), not as an
-  // argument — otherwise newlines/multiline break argument parsing.
+  // Forward to the gateway's POST /message (when='turn': answers wait for
+  // the current turn to end). The gateway owns squid-os input send via
+  // voice-core — outbox, retries, instance discovery — so the spec server
+  // never shells out to squid-os. Answers stay one line (see above).
   return new Promise(resolve => {
-    const child = execFile('squid-os', ['input', 'send', '--source', 'panel', '--when', 'after-turn'],
-      { timeout: 15000 }, (err, stdout, stderr) => {
-        if (err) {
-          resolve({ ok: false, error: `squid-os input failed: ${stderr || err.message}` });
-          return;
-        }
-        resolve({ ok: true, detail: stdout.trim() || 'delivered' });
-      });
-    if (child.stdin) {
-      child.stdin.write(message);
-      child.stdin.end();
-    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    fetch(GATEWAY_MESSAGE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: message, when: 'turn' }),
+      signal: controller.signal,
+    }).then(async res => {
+      clearTimeout(timer);
+      let body: { ok?: boolean; label?: string; error?: string } = {};
+      try { body = await res.json(); } catch { /* keep default */ }
+      if (!res.ok || body.ok === false) {
+        resolve({ ok: false, error: body.error || `gateway error (${res.status})` });
+        return;
+      }
+      resolve({ ok: true, detail: body.label || 'delivered' });
+    }).catch((err: unknown) => {
+      clearTimeout(timer);
+      resolve({ ok: false, error: `gateway unreachable: ${err instanceof Error ? err.message : String(err)}` });
+    });
   });
 }
 
