@@ -1,83 +1,68 @@
-<svg viewBox="0 0 680 520" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;font-size:12px">
-<rect width="680" height="520" fill="#1a1018" rx="12"/>
+<svg viewBox="0 0 680 400" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;font-size:12px">
+<rect width="680" height="400" fill="#1a1018" rx="12"/>
 <text x="340" y="30" text-anchor="middle" fill="#f0c040" font-size="16" font-weight="bold">Squid Panel → Squid-OS</text>
-<text x="340" y="48" text-anchor="middle" fill="#a89aa2" font-size="10">input (mic · typed text · answers · files · regions) and speech out</text>
+<text x="340" y="48" text-anchor="middle" fill="#a89aa2" font-size="10">mic · message · upload · question — and speech back</text>
 
-<!-- Three input surfaces on the same horizontal line -->
-<rect x="20" y="80" width="200" height="70" rx="8" fill="#2a1f28" stroke="#f08912" stroke-width="1.5"/>
-<text x="120" y="105" text-anchor="middle" fill="#f4e8e0">🎤 Panel mic</text>
-<text x="120" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">hold → stream PCM</text>
-<text x="120" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">stream_stop {when: step}</text>
+<!-- Four Panel inputs -->
+<rect x="20" y="80" width="145" height="70" rx="8" fill="#2a1f28" stroke="#f08912" stroke-width="1.5"/>
+<text x="92" y="105" text-anchor="middle" fill="#f4e8e0">🎤 Panel mic</text>
+<text x="92" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">stream PCM</text>
+<text x="92" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">{when: step}</text>
 
-<rect x="240" y="80" width="200" height="70" rx="8" fill="#2a1f28" stroke="#5fd38a" stroke-width="1.5"/>
-<text x="340" y="105" text-anchor="middle" fill="#f4e8e0">💬 Panel message</text>
-<text x="340" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">typed text</text>
-<text x="340" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">/gw/message {when: step}</text>
+<rect x="185" y="80" width="145" height="70" rx="8" fill="#2a1f28" stroke="#5fd38a" stroke-width="1.5"/>
+<text x="257" y="105" text-anchor="middle" fill="#f4e8e0">💬 Panel message</text>
+<text x="257" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">typed text</text>
+<text x="257" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">{when: step}</text>
 
-<rect x="460" y="80" width="200" height="70" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
-<text x="560" y="105" text-anchor="middle" fill="#f4e8e0">🖱️ Panel question</text>
-<text x="560" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">tap an answer</text>
-<text x="560" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">POST /answer {when: turn}</text>
+<rect x="350" y="80" width="145" height="70" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
+<text x="422" y="105" text-anchor="middle" fill="#f4e8e0">📎 Panel upload</text>
+<text x="422" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">files · regions</text>
+<text x="422" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">attach + region</text>
 
-<!-- Spec server: answers only (display path is the other diagram) -->
-<rect x="460" y="200" width="200" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
-<text x="560" y="225" text-anchor="middle" fill="#f4e8e0">⚙️ Spec server</text>
-<text x="560" y="243" text-anchor="middle" fill="#a89aa2" font-size="10">:9377 · lookup question</text>
-<text x="560" y="258" text-anchor="middle" fill="#a89aa2" font-size="10">label the answer</text>
+<rect x="515" y="80" width="145" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
+<text x="587" y="105" text-anchor="middle" fill="#f4e8e0">🖱️ Panel question</text>
+<text x="587" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">tap an answer</text>
+<text x="587" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">{when: turn}</text>
 
-<!-- Arrows: question -> spec server -->
-<line x1="560" y1="150" x2="560" y2="198" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
+<!-- Spec server: only the question path goes through it -->
+<rect x="515" y="200" width="145" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
+<text x="587" y="225" text-anchor="middle" fill="#f4e8e0">⚙️ Spec server</text>
+<text x="587" y="243" text-anchor="middle" fill="#a89aa2" font-size="10">:9377</text>
+<text x="587" y="258" text-anchor="middle" fill="#a89aa2" font-size="10">labels the answer</text>
+
+<!-- Arrows: inputs -> gateway -->
+<line x1="92" y1="150" x2="92" y2="198" stroke="#f08912" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="257" y1="150" x2="257" y2="198" stroke="#5fd38a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="422" y1="150" x2="422" y2="198" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="587" y1="150" x2="587" y2="198" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
+<!-- Question: spec server -> gateway -->
+<line x1="515" y1="235" x2="478" y2="235" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
 
 <!-- Gateway -->
-<rect x="60" y="200" width="560" height="75" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
-<text x="340" y="220" text-anchor="middle" fill="#f4e8e0">squid-gateway</text>
-<text x="340" y="238" text-anchor="middle" fill="#a89aa2" font-size="10">:8820 · HTTP + /ws</text>
-<text x="340" y="253" text-anchor="middle" fill="#a89aa2" font-size="10">/gw/ws · /gw/message · /message</text>
-<text x="340" y="268" text-anchor="middle" fill="#a89aa2" font-size="10">thin orchestrator · no DSP</text>
-
-<!-- Lines from inputs to gateway -->
-<line x1="120" y1="150" x2="120" y2="198" stroke="#f08912" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="340" y1="150" x2="340" y2="198" stroke="#5fd38a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="460" y1="235" x2="422" y2="235" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
-<text x="440" y="227" text-anchor="middle" fill="#a89aa2" font-size="9">/message</text>
-
-<!-- squid-core (shared pipeline) -->
-<rect x="20" y="340" width="200" height="70" rx="8" fill="#2a1f28" stroke="#f08912" stroke-width="1.5"/>
-<text x="120" y="362" text-anchor="middle" fill="#f4e8e0">squid-core</text>
-<text x="120" y="380" text-anchor="middle" fill="#a89aa2" font-size="10">Coordinator · Hex · Delivery</text>
-<text x="120" y="395" text-anchor="middle" fill="#a89aa2" font-size="10">outbox · retries</text>
+<rect x="20" y="200" width="458" height="70" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
+<text x="249" y="225" text-anchor="middle" fill="#f4e8e0">squid-gateway</text>
+<text x="249" y="243" text-anchor="middle" fill="#a89aa2" font-size="10">:8820 · HTTP + /ws</text>
+<text x="249" y="258" text-anchor="middle" fill="#a89aa2" font-size="10">talks to Squid-OS</text>
 
 <!-- Squid-OS -->
-<rect x="240" y="340" width="200" height="70" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
-<text x="340" y="362" text-anchor="middle" fill="#f4e8e0">Squid-OS</text>
-<text x="340" y="380" text-anchor="middle" fill="#a89aa2" font-size="10">agent + input gateway</text>
-<text x="340" y="395" text-anchor="middle" fill="#a89aa2" font-size="10">input send --source panel</text>
+<rect x="20" y="320" width="200" height="60" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
+<text x="120" y="345" text-anchor="middle" fill="#f4e8e0">Squid-OS</text>
+<text x="120" y="363" text-anchor="middle" fill="#a89aa2" font-size="10">agent · input gateway</text>
 
-<!-- squid-tts -->
-<rect x="460" y="340" width="200" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4"/>
-<text x="560" y="362" text-anchor="middle" fill="#f4e8e0">🗣️ squid-tts</text>
-<text x="560" y="380" text-anchor="middle" fill="#a89aa2" font-size="10">:8811 · PCM synthesis</text>
-<text x="560" y="395" text-anchor="middle" fill="#a89aa2" font-size="10">EN + FR resident</text>
+<!-- Gateway -> Squid-OS -->
+<line x1="120" y1="270" x2="120" y2="318" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="132" y="296" fill="#a89aa2" font-size="9">input</text>
 
-<!-- Gateway -> squid-core (shared pipeline) -->
-<line x1="120" y1="275" x2="120" y2="338" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
-<!-- squid-core -> Squid-OS -->
-<line x1="220" y1="375" x2="238" y2="375" stroke="#f08912" stroke-width="1.5" marker-end="url(#arrow)"/>
-<text x="229" y="367" text-anchor="middle" fill="#a89aa2" font-size="8">input</text>
-<!-- Squid-OS -> squid-tts (speech out) -->
-<line x1="440" y1="375" x2="458" y2="375" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
-<text x="449" y="367" text-anchor="middle" fill="#a89aa2" font-size="8">text</text>
-<!-- squid-tts -> gateway (tee) -->
-<line x1="560" y1="340" x2="560" y2="277" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
-<text x="580" y="310" fill="#a89aa2" font-size="9">PCM → tee</text>
-<!-- Gateway -> Panel UI (TTS playback, dashed) -->
-<line x1="560" y1="198" x2="560" y2="152" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
-<text x="580" y="175" fill="#a89aa2" font-size="9">TTS playback</text>
-
-<!-- Attachments / regions note -->
-<rect x="20" y="440" width="640" height="60" rx="8" fill="#241a22" stroke="#57404e" stroke-width="1"/>
-<text x="340" y="464" text-anchor="middle" fill="#f4e8e0" font-size="11">Attachments (files) and regions ride on the same calls: uploads first by id, region inline</text>
-<text x="340" y="484" text-anchor="middle" fill="#a89aa2" font-size="10">stream_stop / /gw/message: {when, attach, region} · answers carry neither (when: turn only)</text>
+<!-- Speech out: Squid-OS -> TTS -> gateway -> Panel -->
+<rect x="460" y="320" width="200" height="60" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4"/>
+<text x="560" y="345" text-anchor="middle" fill="#f4e8e0">🗣️ Squid-OS TTS</text>
+<text x="560" y="363" text-anchor="middle" fill="#a89aa2" font-size="10">speak the result</text>
+<line x1="220" y1="350" x2="458" y2="350" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
+<text x="340" y="342" text-anchor="middle" fill="#a89aa2" font-size="9">text → speech</text>
+<line x1="460" y1="320" x2="460" y2="272" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
+<text x="472" y="298" fill="#a89aa2" font-size="9">PCM → gateway</text>
+<line x1="587" y1="200" x2="587" y2="152" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
+<text x="599" y="175" fill="#a89aa2" font-size="9">playback</text>
 
 <defs>
 <marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
