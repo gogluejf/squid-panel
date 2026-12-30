@@ -158,6 +158,18 @@ def _closest(word, candidates):
     return matches[0] if matches else None
 
 
+USAGE = """Usage:
+  squid-panel-show '<json>'                push a JSON spec
+  cat spec.json | squid-panel-show -       read the spec from stdin
+  squid-panel-show --file <path> [--format markdown|html] [--label <text>]
+  squid-panel-show --flush                 clear the panel
+  squid-panel-show [--port <port>]         default: $SQUID_PANEL_PORT or 9377
+"""
+
+def print_usage(code=0):
+    print(USAGE, file=sys.stderr)
+    return code
+
 def parse_args(argv):
     port = int(os.environ.get("SQUID_PANEL_PORT", DEFAULT_PORT))
     args = argv[1:]
@@ -168,7 +180,15 @@ def parse_args(argv):
     flush = False
     i = 0
     while i < len(args):
-        if args[i] == "--flush":
+        if args[i] in ("-h", "--help"):
+            print(USAGE)
+            raise SystemExit(0)
+        elif args[i] in ("-v", "--version"):
+            print("squid-panel-show 1.0.0")
+            raise SystemExit(0)
+        elif args[i].startswith("--") and args[i] not in ("--flush", "--port", "--file", "--format", "--label"):
+            raise SystemExit(f"error: unknown option: {args[i]}")
+        elif args[i] == "--flush":
             flush = True
             i += 1
         elif args[i] == "--port":
@@ -259,11 +279,7 @@ def main():
             print(str(e), file=sys.stderr)
             return 1
     elif spec_arg is None:
-        print("Usage: squid-panel-show '<json>'", file=sys.stderr)
-        print("       cat spec.json | squid-panel-show -", file=sys.stderr)
-        print("       squid-panel-show --file <path> [--format markdown]", file=sys.stderr)
-        print("       squid-panel-show --flush", file=sys.stderr)
-        return 1
+        return print_usage(1)
     else:
         if spec_arg == "-":
             spec_arg = sys.stdin.read()
@@ -271,6 +287,7 @@ def main():
             spec = json.loads(spec_arg)
         except json.JSONDecodeError as e:
             print(f"error: invalid JSON: {e}", file=sys.stderr)
+            print("hint: pass a JSON object as the first argument, or use --file / --flush", file=sys.stderr)
             return 1
 
     # Reject invalid specs BEFORE sending — the panel must never receive a
