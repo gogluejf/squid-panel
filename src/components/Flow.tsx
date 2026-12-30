@@ -76,7 +76,18 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function wrapLabel(text: string, maxChars = 28, maxLines = 2): string[] {
+function wrapLabel(text: string, maxChars = 28, maxLines = 3): string[] {
+  // Explicit newlines are line breaks — the caller controls the layout.
+  const segments = text.split('\n').filter(s => s.length > 0);
+  if (segments.length > 1) {
+    const lines: string[] = [];
+    for (const seg of segments) {
+      for (const piece of wrapLabel(seg, maxChars, maxLines)) {
+        if (lines.length < maxLines) lines.push(piece);
+      }
+    }
+    return lines;
+  }
   const words = text.split(/\s+/).filter(w => w.length > 0);
   if (words.length === 0) return [''];
 
