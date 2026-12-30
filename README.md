@@ -140,11 +140,12 @@ gets its own detail view soon — for now, the short version:
 
 ## License
 
-[MIT License](LICENSE).
+[MITNC-1.1](LICENSE) — MIT + No Capture, see
+[the-shop/mitnc](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE).
 
 ## Trademarks
 
 See [TRADEMARKS.md](TRADEMARKS.md) — the "Squid" / "Squid Panel" name and
-logo are trademarks of Jean-Francois Rene. The MIT License does not grant
+logo are trademarks of Jean-Francois Rene. MITNC-1.1 does not grant
 permission to use the name or logo for forks, commercial products, or
 redistributed products without prior written permission.
