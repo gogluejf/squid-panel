@@ -1,6 +1,6 @@
 <svg viewBox="0 0 600 400" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;font-size:12px">
 <rect width="600" height="400" fill="#1a1018" rx="12"/>
-<text x="300" y="30" text-anchor="middle" fill="#f0c040" font-size="16" font-weight="bold">Squid-OS → Squid Panel Display</text>
+<text x="300" y="30" text-anchor="middle" fill="#f0c040" font-size="16" font-weight="bold">Squid Panel ⇄ Squid-OS Flow</text>
 
 <!-- Squid-OS Agent box with squid mark -->
 <rect x="20" y="50" width="160" height="60" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
@@ -25,13 +25,24 @@
 <line x1="380" y1="85" x2="420" y2="85" stroke="#f08912" stroke-width="1.5" marker-end="url(#arrow)"/>
 
 <!-- Squid Panel UI -->
-<rect x="350" y="150" width="220" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
+<rect x="350" y="150" width="220" height="80" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
 <text x="460" y="175" text-anchor="middle" fill="#f4e8e0">📱 Squid Panel UI</text>
 <text x="460" y="195" text-anchor="middle" fill="#a89aa2" font-size="10">:5173 (Vite + React)</text>
 <text x="460" y="210" text-anchor="middle" fill="#a89aa2" font-size="10">12 components + registry</text>
+<text x="460" y="226" text-anchor="middle" fill="#a89aa2" font-size="10">/gw → voice gateway :8820</text>
 
 <line x1="500" y1="120" x2="460" y2="150" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
 <text x="490" y="137" fill="#a89aa2" font-size="9">WebSocket</text>
+<line x1="460" y1="230" x2="460" y2="250" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="472" y="245" fill="#a89aa2" font-size="9">mic · message · uploads</text>
+<line x1="350" y1="287" x2="180" y2="287" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="266" y="279" text-anchor="middle" fill="#a89aa2" font-size="9">input send (voice-core)</text>
+
+<!-- Voice gateway (squid-stack) -->
+<rect x="350" y="252" width="220" height="70" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
+<text x="460" y="276" text-anchor="middle" fill="#f4e8e0">squid-gateway</text>
+<text x="460" y="294" text-anchor="middle" fill="#a89aa2" font-size="10">:8820 · HTTP + /ws</text>
+<text x="460" y="310" text-anchor="middle" fill="#a89aa2" font-size="10">voice-core → Squid-OS</text>
 
 <!-- File Server -->
 <rect x="20" y="150" width="160" height="60" rx="8" fill="#2a1f28" stroke="#5fd38a" stroke-width="1.5"/>
@@ -48,12 +59,12 @@
 <text x="265" y="172" text-anchor="middle" fill="#a89aa2" font-size="9">stream bytes</text>
 
 <!-- Systemd box -->
-<rect x="220" y="250" width="340" height="130" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1" stroke-dasharray="3"/>
-<text x="390" y="275" text-anchor="middle" fill="#f0c040" font-size="11">Systemd: squid-panel.service</text>
-<text x="390" y="295" text-anchor="middle" fill="#a89aa2" font-size="10">run-both.sh starts both servers</text>
-<text x="390" y="315" text-anchor="middle" fill="#a89aa2" font-size="10">Vite :5173 + Spec :9377</text>
-<text x="390" y="335" text-anchor="middle" fill="#a89aa2" font-size="10">Restart=on-failure, WantedBy=default</text>
-<text x="390" y="355" text-anchor="middle" fill="#a89aa2" font-size="10">Mobile: LAN/Tailscale access</text>
+<rect x="220" y="342" width="340" height="56" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1" stroke-dasharray="3"/>
+<text x="390" y="362" text-anchor="middle" fill="#f0c040" font-size="11">Systemd: squid-panel.service</text>
+<text x="390" y="382" text-anchor="middle" fill="#a89aa2" font-size="10">run-both.sh starts both servers</text>
+<text x="390" y="392" text-anchor="middle" fill="#a89aa2" font-size="10">Vite :5173 + Spec :9377</text>
+
+
 
 <defs>
 <marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
