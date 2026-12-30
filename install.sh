@@ -3,7 +3,8 @@
 #   1. Install Node 24 LTS (tarball into ~/.local/share/nodejs, symlinked
 #      into ~/.local/bin) if `node` is missing.
 #   2. npm ci
-#   3. Deploy squid-panel.service, enable + start.
+#   3. Symlink the squid-panel-show CLI into ~/.local/bin (on PATH).
+#   4. Deploy squid-panel.service, enable + start.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,6 +33,11 @@ export PATH="$HOME/.local/bin:$PATH"
 cd "$SCRIPT_DIR"
 info "Installing dependencies (npm ci)..."
 npm ci --no-audit --no-fund
+
+# Put the CLI on PATH so skills/tools call bare `squid-panel-show`.
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$SCRIPT_DIR/cli/squid-panel-show" "$HOME/.local/bin/squid-panel-show"
+info "squid-panel-show -> $SCRIPT_DIR/cli/squid-panel-show"
 
 install -Dm644 "$SCRIPT_DIR/squid-panel.service" "$HOME/.config/systemd/user/squid-panel.service"
 systemctl --user daemon-reload
