@@ -1,0 +1,87 @@
+<svg viewBox="0 0 680 520" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;font-size:12px">
+<rect width="680" height="520" fill="#1a1018" rx="12"/>
+<text x="340" y="30" text-anchor="middle" fill="#f0c040" font-size="16" font-weight="bold">Squid Panel → Squid-OS</text>
+<text x="340" y="48" text-anchor="middle" fill="#a89aa2" font-size="10">input (mic · typed text · answers · files · regions) and speech out</text>
+
+<!-- Three input surfaces on the same horizontal line -->
+<rect x="20" y="80" width="200" height="70" rx="8" fill="#2a1f28" stroke="#f08912" stroke-width="1.5"/>
+<text x="120" y="105" text-anchor="middle" fill="#f4e8e0">🎤 Panel mic</text>
+<text x="120" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">hold → stream PCM</text>
+<text x="120" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">stream_stop {when: step}</text>
+
+<rect x="240" y="80" width="200" height="70" rx="8" fill="#2a1f28" stroke="#5fd38a" stroke-width="1.5"/>
+<text x="340" y="105" text-anchor="middle" fill="#f4e8e0">💬 Panel message</text>
+<text x="340" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">typed text</text>
+<text x="340" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">/gw/message {when: step}</text>
+
+<rect x="460" y="80" width="200" height="70" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
+<text x="560" y="105" text-anchor="middle" fill="#f4e8e0">🖱️ Panel question</text>
+<text x="560" y="123" text-anchor="middle" fill="#a89aa2" font-size="10">tap an answer</text>
+<text x="560" y="138" text-anchor="middle" fill="#a89aa2" font-size="10">POST /answer {when: turn}</text>
+
+<!-- Spec server: answers only (display path is the other diagram) -->
+<rect x="460" y="200" width="200" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5"/>
+<text x="560" y="225" text-anchor="middle" fill="#f4e8e0">⚙️ Spec server</text>
+<text x="560" y="243" text-anchor="middle" fill="#a89aa2" font-size="10">:9377 · lookup question</text>
+<text x="560" y="258" text-anchor="middle" fill="#a89aa2" font-size="10">label the answer</text>
+
+<!-- Arrows: question -> spec server -->
+<line x1="560" y1="150" x2="560" y2="198" stroke="#3ef0ff" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+<!-- Gateway -->
+<rect x="60" y="200" width="560" height="75" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
+<text x="340" y="220" text-anchor="middle" fill="#f4e8e0">squid-gateway</text>
+<text x="340" y="238" text-anchor="middle" fill="#a89aa2" font-size="10">:8820 · HTTP + /ws</text>
+<text x="340" y="253" text-anchor="middle" fill="#a89aa2" font-size="10">/gw/ws · /gw/message · /message</text>
+<text x="340" y="268" text-anchor="middle" fill="#a89aa2" font-size="10">thin orchestrator · no DSP</text>
+
+<!-- Lines from inputs to gateway -->
+<line x1="120" y1="150" x2="120" y2="198" stroke="#f08912" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="340" y1="150" x2="340" y2="198" stroke="#5fd38a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="460" y1="235" x2="422" y2="235" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="440" y="227" text-anchor="middle" fill="#a89aa2" font-size="9">/message</text>
+
+<!-- squid-core (shared pipeline) -->
+<rect x="20" y="340" width="200" height="70" rx="8" fill="#2a1f28" stroke="#f08912" stroke-width="1.5"/>
+<text x="120" y="362" text-anchor="middle" fill="#f4e8e0">squid-core</text>
+<text x="120" y="380" text-anchor="middle" fill="#a89aa2" font-size="10">Coordinator · Hex · Delivery</text>
+<text x="120" y="395" text-anchor="middle" fill="#a89aa2" font-size="10">outbox · retries</text>
+
+<!-- Squid-OS -->
+<rect x="240" y="340" width="200" height="70" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
+<text x="340" y="362" text-anchor="middle" fill="#f4e8e0">Squid-OS</text>
+<text x="340" y="380" text-anchor="middle" fill="#a89aa2" font-size="10">agent + input gateway</text>
+<text x="340" y="395" text-anchor="middle" fill="#a89aa2" font-size="10">input send --source panel</text>
+
+<!-- squid-tts -->
+<rect x="460" y="340" width="200" height="70" rx="8" fill="#2a1f28" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4"/>
+<text x="560" y="362" text-anchor="middle" fill="#f4e8e0">🗣️ squid-tts</text>
+<text x="560" y="380" text-anchor="middle" fill="#a89aa2" font-size="10">:8811 · PCM synthesis</text>
+<text x="560" y="395" text-anchor="middle" fill="#a89aa2" font-size="10">EN + FR resident</text>
+
+<!-- Gateway -> squid-core (shared pipeline) -->
+<line x1="120" y1="275" x2="120" y2="338" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
+<!-- squid-core -> Squid-OS -->
+<line x1="220" y1="375" x2="238" y2="375" stroke="#f08912" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="229" y="367" text-anchor="middle" fill="#a89aa2" font-size="8">input</text>
+<!-- Squid-OS -> squid-tts (speech out) -->
+<line x1="440" y1="375" x2="458" y2="375" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
+<text x="449" y="367" text-anchor="middle" fill="#a89aa2" font-size="8">text</text>
+<!-- squid-tts -> gateway (tee) -->
+<line x1="560" y1="340" x2="560" y2="277" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
+<text x="580" y="310" fill="#a89aa2" font-size="9">PCM → tee</text>
+<!-- Gateway -> Panel UI (TTS playback, dashed) -->
+<line x1="560" y1="198" x2="560" y2="152" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
+<text x="580" y="175" fill="#a89aa2" font-size="9">TTS playback</text>
+
+<!-- Attachments / regions note -->
+<rect x="20" y="440" width="640" height="60" rx="8" fill="#241a22" stroke="#57404e" stroke-width="1"/>
+<text x="340" y="464" text-anchor="middle" fill="#f4e8e0" font-size="11">Attachments (files) and regions ride on the same calls: uploads first by id, region inline</text>
+<text x="340" y="484" text-anchor="middle" fill="#a89aa2" font-size="10">stream_stop / /gw/message: {when, attach, region} · answers carry neither (when: turn only)</text>
+
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
+<path d="M0,0 L8,4 L0,8 Z" fill="#a89aa2"/>
+</marker>
+</defs>
+</svg>
