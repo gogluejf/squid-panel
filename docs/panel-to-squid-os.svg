@@ -1,5 +1,5 @@
-<svg viewBox="0 0 680 440" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;font-size:12px">
-<rect width="680" height="440" fill="#1a1018" rx="12"/>
+<svg viewBox="0 0 680 500" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;font-size:12px">
+<rect width="680" height="500" fill="#1a1018" rx="12"/>
 <text x="340" y="30" text-anchor="middle" fill="#f0c040" font-size="16" font-weight="bold">Squid Panel → Squid-OS</text>
 <text x="340" y="48" text-anchor="middle" fill="#a89aa2" font-size="10">the browser only talks to the proxy on :5173 — nothing else is browser-facing</text>
 
@@ -59,6 +59,13 @@
 <!-- Spec server -> squid-gateway: answers forward to /message {when: turn} -->
 <line x1="220" y1="350" x2="238" y2="350" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
 <text x="229" y="342" text-anchor="middle" fill="#a89aa2" font-size="8">/message</text>
+
+<!-- Squid-OS sits under the gateway, fed by it -->
+<rect x="240" y="420" width="200" height="60" rx="8" fill="#2a1f28" stroke="#f0c040" stroke-width="1.5"/>
+<text x="340" y="445" text-anchor="middle" fill="#f4e8e0">Squid-OS</text>
+<text x="340" y="463" text-anchor="middle" fill="#a89aa2" font-size="10">agent · input gateway</text>
+<line x1="340" y1="380" x2="340" y2="418" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="352" y="402" fill="#a89aa2" font-size="9">input send</text>
 
 <defs>
 <marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
