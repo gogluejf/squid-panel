@@ -67,6 +67,10 @@
 <line x1="340" y1="380" x2="340" y2="418" stroke="#f0c040" stroke-width="1.5" marker-end="url(#arrow)"/>
 <text x="352" y="402" fill="#a89aa2" font-size="9">input send</text>
 
+<!-- Squid-OS -> TTS output: square elbow, right along y=450 then up into the TTS box -->
+<path d="M440 450 L560 450 L560 382" fill="none" stroke="#3ef0ff" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arrow)"/>
+<text x="500" y="442" text-anchor="middle" fill="#a89aa2" font-size="9">text → speech</text>
+
 <defs>
 <marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
 <path d="M0,0 L8,4 L0,8 Z" fill="#a89aa2"/>
