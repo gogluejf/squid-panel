@@ -6,7 +6,6 @@ human working remotely: the harness pushes what it's doing, and you answer by
 tap, typed text, voice, or drawing on an image — all from a browser tab.
 
 ![Squid Panel — main screen](docs/screenshots/main-screen.png)
-<!-- TODO: main UI screenshot — drop it in docs/screenshots/main-screen.png -->
 
 ## How it works
 
